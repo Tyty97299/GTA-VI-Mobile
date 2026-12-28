@@ -159,6 +159,11 @@ jobs:
             fi
           fi
           rm -rf Builds/iOS/build
+          # The zip is packed on Windows, which does not keep Unix executable bits.
+          # Restore them for the Unity symbol scripts, which call usymtool directly.
+          for f in Builds/iOS/usymtool Builds/iOS/usymtoolarm64 Builds/iOS/*.sh; do
+            if [ -f "$f" ]; then chmod +x "$f"; fi
+          done
           if [ ! -f Builds/iOS/Unity-iPhone.xcodeproj/project.pbxproj ]; then
             echo "::error::Unity-iPhone.xcodeproj/project.pbxproj is missing after unzipping the release asset."
             ls -la Builds/iOS || true
