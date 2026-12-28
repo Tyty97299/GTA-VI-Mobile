@@ -1,11 +1,23 @@
 # Asset shortlist for GTA VI Mobile
 
+> **Imported on 2026-12-28:** The 5 top picks are now in the project, with the URP variant, in one folder per pack under `Assets/ViceCity/Imported/` (3.9 MB total). Nothing else was imported.
+>
+> | Asset | Imported folder (`Assets/ViceCity/Imported/...`) | Prefab to use |
+> | --- | --- | --- |
+> | LP_Palm_Tree_02 | `PolyG_LowPolyNaturePackLite/` | `Prefabs/Trees/Palm_Trees/LP_Palm_Tree_02.prefab` |
+> | Building01Blue | `MarpaStudio_BuildingPack/` | `Built-In/Prefab/Building01Blue.prefab` |
+> | Car_Sedan_Yellow | `AbduoBricks_CarPackFree/` | `Prefabs/Car_Sedan_Yellow.prefab` |
+> | StreetProps_TrafficLight | `LoafbrrAssets_Bricktown/` | `prefabs/StreetSignProps/StreetProps_TrafficLight.prefab` (the pole signs, road blocks, pedestrian light and traffic cone are meshes in `fbx/StreetSigns.fbx`, same `01_StreetPropsMat.mat`) |
+> | UNS_Water_Flat | `InnerverseInteractive_UltimateNature_Starter/` | `Environment/Water/Prefabs/UNS_Water_Flat.prefab` |
+>
+> All prefab and material GUIDs did not change on the move, so references inside the packs still work.
+
 Free Unity Asset Store content for a Miami look, in Unity 6.7 URP, for iPhone 15 Pro.
 
 - Every asset here is **free** and has a **URP** variant.
 - The data comes from `unity assetlibrary search` and `show` on 2026-12-28.
 - The catalogue gives triangle count, material count and file size. It does not give the pixel size of a texture, so the texture column shows the texture files and their byte size.
-- Nothing was imported or downloaded. The project files were not changed.
+- This list was written before the import. The top 5 picks are imported now; see the table at the top. The other assets are not imported.
 - To import an asset later, run in the project folder:
   `unity assetlibrary import "<detailsId>" --render-pipeline urp --format json --non-interactive`
 

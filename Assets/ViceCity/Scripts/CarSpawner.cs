@@ -268,6 +268,14 @@ public class CarSpawner : MonoBehaviour
 
         s.go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(dir.normalized, Vector3.up));
         s.go.SetActive(true);
+        // Traffic cars ride at a fixed road height so their box clears the lane paint (the road
+        // mesh collider includes paint strips 1.2 cm above the asphalt, which can catch a resting box).
+        Rigidbody body = s.car.rb;
+        if (body != null)
+        {
+            body.useGravity = false;
+            body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ | RigidbodyConstraints.FreezePositionY;
+        }
         s.enterable.hasDriver = true;
         s.ai.car = s.car;
         s.ai.Begin(route, idx);

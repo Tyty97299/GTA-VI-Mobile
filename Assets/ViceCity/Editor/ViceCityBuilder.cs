@@ -87,6 +87,7 @@ public static class ViceCityBuilder
         BuildMaterials();
         BuildMeshes();
         BuildTrafficPrefabs();
+        BuildStreetPropPrefabs();
         BuildScene();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -613,11 +614,13 @@ public static class ViceCityBuilder
             rb.mass = 1100f;
             rb.linearDamping = 0.05f;
             rb.angularDamping = 0.5f;
-            rb.useGravity = true;
+            rb.useGravity = false;
             rb.isKinematic = true;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            // Fixed road height: the box bottom (0.025 m above the road) clears the lane paint strips
+            // that are part of the road mesh collider.
+            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ | RigidbodyConstraints.FreezePositionY;
             var box = root.AddComponent<BoxCollider>();
             box.center = new Vector3(0f, 0.62f, 0f);
             box.size = new Vector3(1.92f, 1.25f, 4.6f);
@@ -670,6 +673,323 @@ public static class ViceCityBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         Debug.Log("[ViceCity] built " + TrafficColours.Length + " traffic car prefabs in " + TrafficPrefabFolder);
+    }
+
+    // ---------------------------------------------------------------- imported city assets
+    const string ImportedRoot = Root + "/Imported";
+    const string StreetPropPrefabFolder = Root + "/Prefabs/StreetProps";
+    const string PalmPrefabPath = ImportedRoot + "/PolyG_LowPolyNaturePackLite/Prefabs/Trees/Palm_Trees/LP_Palm_Tree_02.prefab";
+    const string BuildingPrefabPath = ImportedRoot + "/MarpaStudio_BuildingPack/Built-In/Prefab/Building01Blue.prefab";
+    const string TrafficLightPrefabPath = ImportedRoot + "/LoafbrrAssets_Bricktown/prefabs/StreetSignProps/StreetProps_TrafficLight.prefab";
+    const string BricktownFbxPath = ImportedRoot + "/LoafbrrAssets_Bricktown/fbx/StreetSigns.fbx";
+    const string BricktownMaterialPath = ImportedRoot + "/LoafbrrAssets_Bricktown/materials/01_StreetPropsMat.mat";
+    const string WaterPrefabPath = ImportedRoot + "/InnerverseInteractive_UltimateNature_Starter/Environment/Water/Prefabs/UNS_Water_Flat.prefab";
+    const int ImportedSeed = 20261228;
+    const float SidewalkY = 0.18f;   // top of the procedural sidewalk strips in SM_Road
+
+    static readonly string[] StreetPropMeshNames =
+    {
+        "StreetProps_PoleSign_1", "StreetProps_PoleSign_2", "StreetProps_PoleSign_3", "StreetProps_PoleSign_4",
+        "StreetProps_RoadBlock_1", "StreetProps_RoadBlock_2", "StreetProps_RoadBlock_3", "StreetProps_RoadBlock_4"
+    };
+
+    /// <summary>Builds prefabs for the Bricktown pole signs and road blocks (meshes inside fbx/StreetSigns.fbx).</summary>
+    [MenuItem("ViceCity/Build Street Prop Prefabs")]
+    public static void BuildStreetPropPrefabs()
+    {
+        EnsureFolder(StreetPropPrefabFolder);
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(BricktownMaterialPath);
+        var meshes = new Dictionary<string, Mesh>();
+        foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(BricktownFbxPath))
+        {
+            var mesh = o as Mesh;
+            if (mesh != null) meshes[mesh.name] = mesh;
+        }
+        if (mat == null || meshes.Count == 0)
+        {
+            Debug.LogError("[ViceCity] street prop prefabs: missing Bricktown FBX or material");
+            return;
+        }
+        int built = 0;
+        foreach (string meshName in StreetPropMeshNames)
+        {
+            Mesh mesh;
+            if (!meshes.TryGetValue(meshName, out mesh))
+            {
+                Debug.LogWarning("[ViceCity] street prop prefabs: missing mesh " + meshName);
+                continue;
+            }
+            var root = new GameObject(meshName);
+            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            root.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            var mc = root.AddComponent<MeshCollider>();
+            mc.sharedMesh = mesh;
+            PrefabUtility.SaveAsPrefabAsset(root, StreetPropPrefabFolder + "/" + meshName + ".prefab");
+            Object.DestroyImmediate(root);
+            built++;
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("[ViceCity] built " + built + " street prop prefabs in " + StreetPropPrefabFolder);
+    }
+
+    static float Rand(System.Random rng, float min, float max)
+    {
+        return min + (float)rng.NextDouble() * (max - min);
+    }
+
+    static GameObject PlacePrefab(GameObject prefab, Transform parent, string goName, Vector3 localPos, Quaternion localRot, Vector3 localScale)
+    {
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+        go.name = goName;
+        go.transform.localPosition = localPos;
+        go.transform.localRotation = localRot;
+        go.transform.localScale = localScale;
+        return go;
+    }
+
+    static bool NearAny(List<Vector2> points, float x, float z, float radius)
+    {
+        float r2 = radius * radius;
+        for (int i = 0; i < points.Count; i++)
+        {
+            float dx = points[i].x - x, dz = points[i].y - z;
+            if (dx * dx + dz * dz < r2) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Low vertices of an existing environment mesh, used to keep new street items off the old props.</summary>
+    static Vector3[] LowVertices(string meshName, float maxY)
+    {
+        MeshData md;
+        if (!Meshes.TryGetValue(meshName, out md) || md == null || md.mesh == null) return new Vector3[0];
+        var list = new List<Vector3>();
+        foreach (Vector3 v in md.mesh.vertices)
+            if (v.y < maxY) list.Add(v);
+        return list.ToArray();
+    }
+
+    static bool NearVertices(Vector3[] points, float x, float z, float radius)
+    {
+        float r2 = radius * radius;
+        for (int i = 0; i < points.Length; i++)
+        {
+            float dx = points[i].x - x, dz = points[i].z - z;
+            if (dx * dx + dz * dz < r2) return true;
+        }
+        return false;
+    }
+
+    static void BuildImportedCity(Transform envRoot)
+    {
+        var importedRoot = new GameObject("Imported City Assets").transform;
+        importedRoot.SetParent(envRoot, false);
+        var used = new List<Vector2>();
+        BuildImportedStreetProps(importedRoot, used);
+        BuildImportedPalms(importedRoot, used);
+        BuildImportedBuildings(importedRoot);
+        BuildImportedWater(importedRoot);
+    }
+
+    // Traffic lights at the main crossings, pole signs on the sidewalks, road blocks at the side street dead end.
+    static void BuildImportedStreetProps(Transform parent, List<Vector2> used)
+    {
+        var propsRoot = new GameObject("Street Props (Bricktown)").transform;
+        propsRoot.SetParent(parent, false);
+
+        GameObject lightPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TrafficLightPrefabPath);
+        if (lightPrefab == null)
+        {
+            Debug.LogWarning("[ViceCity] missing traffic light prefab " + TrafficLightPrefabPath);
+        }
+        else
+        {
+            var lightsRoot = new GameObject("Traffic Lights").transform;
+            lightsRoot.SetParent(propsRoot, false);
+            // yaw 0: lights face -Z (northbound traffic), 180: face +Z (southbound), 90: face -X (eastbound side street).
+            var lights = new (float x, float z, float yaw)[]
+            {
+                // Side street junction.
+                (11.6f, 48.0f, 0f),
+                (-11.9f, 19.4f, 180f),
+                (-17.6f, 25.7f, 90f),
+                // Marked crossings along the boulevard (z -70, 80, 130).
+                (-11.9f, -64.3f, 180f), (11.7f, -75.0f, 0f),
+                (-11.9f, 80.6f, 180f), (11.7f, 76.0f, 0f),
+                (-11.9f, 133.4f, 180f), (11.7f, 126.2f, 0f),
+            };
+            for (int i = 0; i < lights.Length; i++)
+            {
+                var pos = new Vector3(lights[i].x, SidewalkY, lights[i].z);
+                PlacePrefab(lightPrefab, lightsRoot, "Traffic Light " + (i + 1).ToString("00"), pos,
+                    Quaternion.Euler(0f, lights[i].yaw, 0f), Vector3.one);
+                used.Add(new Vector2(lights[i].x, lights[i].z));
+            }
+        }
+
+        var signsRoot = new GameObject("Pole Signs").transform;
+        signsRoot.SetParent(propsRoot, false);
+        // yaw 180: sign face looks -Z, yaw 0: sign face looks +Z.
+        var signs = new (int design, float x, float z, float yaw)[]
+        {
+            (1, 10.9f, 18.6f, 180f), (2, 10.9f, 71.4f, 180f), (4, 11.2f, 123.0f, 180f),
+            (1, -11.2f, -106.5f, 0f), (2, -11.2f, -56.5f, 0f), (3, -11.1f, 73.2f, 0f),
+            (4, -14.8f, 39.5f, 180f), (1, -30.0f, 39.5f, 180f), (4, -66.0f, 39.5f, 180f),
+            (3, -38.0f, 25.6f, 0f), (2, -72.0f, 25.6f, 0f),
+        };
+        int placedSigns = 0;
+        for (int i = 0; i < signs.Length; i++)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StreetPropPrefabFolder + "/StreetProps_PoleSign_" + signs[i].design + ".prefab");
+            if (prefab == null)
+            {
+                Debug.LogWarning("[ViceCity] missing pole sign prefab type " + signs[i].design);
+                continue;
+            }
+            var pos = new Vector3(signs[i].x, SidewalkY, signs[i].z);
+            PlacePrefab(prefab, signsRoot, "Pole Sign " + (++placedSigns).ToString("00") + " (Type " + signs[i].design + ")", pos,
+                Quaternion.Euler(0f, signs[i].yaw, 0f), Vector3.one);
+            used.Add(new Vector2(signs[i].x, signs[i].z));
+        }
+
+        var blocksRoot = new GameObject("Road Blocks").transform;
+        blocksRoot.SetParent(propsRoot, false);
+        // Barricades on both sidewalks at the side street dead end (backdrop wall at x -88).
+        // The traffic U-turn uses the full road width up to the wall, so the road itself stays clear.
+        var blocks = new (int design, float x, float z)[]
+        {
+            (2, -85.6f, 39.5f), (1, -83.4f, 39.5f),      // north sidewalk (palm at -81.9)
+            (4, -86.0f, 25.6f), (3, -79.9f, 25.6f),      // south sidewalk (old palm at -84.0, new palm at -77.4)
+        };
+        int placedBlocks = 0;
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StreetPropPrefabFolder + "/StreetProps_RoadBlock_" + blocks[i].design + ".prefab");
+            if (prefab == null)
+            {
+                Debug.LogWarning("[ViceCity] missing road block prefab type " + blocks[i].design);
+                continue;
+            }
+            PlacePrefab(prefab, blocksRoot, "Road Block " + (++placedBlocks).ToString("00") + " (Type " + blocks[i].design + ")",
+                new Vector3(blocks[i].x, SidewalkY, blocks[i].z), Quaternion.Euler(0f, 90f, 0f), Vector3.one);
+        }
+    }
+
+    // LP_Palm_Tree_02 lines both boulevard sidewalks and both side street sidewalks. Seed ImportedSeed gives the same city on every rebuild.
+    static void BuildImportedPalms(Transform parent, List<Vector2> used)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PalmPrefabPath);
+        if (prefab == null)
+        {
+            Debug.LogWarning("[ViceCity] missing palm prefab " + PalmPrefabPath);
+            return;
+        }
+        var palmsRoot = new GameObject("Street Palms (LP_Palm_Tree_02)").transform;
+        palmsRoot.SetParent(parent, false);
+
+        Vector3[] palmTrunks = LowVertices("SM_Palms", 2.6f);
+        Vector3[] streetProps = LowVertices("SM_StreetProps", 2.6f);
+        Vector3[] parkedCars = LowVertices("SM_ParkedCars", 1.6f);
+        Vector3[] beachProps = LowVertices("SM_BeachProps", 1.6f);
+        var placedPalms = new List<Vector2>();
+
+        int seedIndex = 0;
+        int total = 0;
+        void Line(string label, bool alongZ, float fixedCoord, float from, float to, float step, float jitter, float scaleMin, float scaleMax)
+        {
+            int lineCount = 0;
+            for (float t = from; t <= to + 0.001f; t += step)
+            {
+                // One RNG per candidate slot: the same seed and the same order on every rebuild.
+                var rng = new System.Random(ImportedSeed + seedIndex * 7919);
+                seedIndex++;
+
+                float along = t + Rand(rng, -jitter, jitter);
+                float across = Rand(rng, -0.25f, 0.25f);
+                float yaw = Rand(rng, 0f, 360f);
+                float tiltX = Rand(rng, -2.5f, 2.5f);
+                float tiltZ = Rand(rng, -2.5f, 2.5f);
+                float scale = Rand(rng, scaleMin, scaleMax);
+
+                float x = alongZ ? fixedCoord + across : along;
+                float z = alongZ ? along : fixedCoord + across;
+                if (x > -14.5f && x < -9.0f && z > 22.5f && z < 42.0f) continue;   // side street mouth cuts through the west sidewalk
+                if (NearVertices(palmTrunks, x, z, 2.4f)) continue;    // old palm trunk
+                if (NearVertices(streetProps, x, z, 1.7f)) continue;   // old lamp, signal pole, sign, bin
+                if (NearVertices(parkedCars, x, z, 1.6f)) continue;
+                if (NearVertices(beachProps, x, z, 1.6f)) continue;
+                if (NearAny(used, x, z, 2.0f)) continue;               // new traffic light or pole sign
+                if (NearAny(placedPalms, x, z, 5.5f)) continue;        // other new palm
+
+                var go = PlacePrefab(prefab, palmsRoot, label + " " + (++lineCount).ToString("00"),
+                    new Vector3(x, SidewalkY - 0.02f, z), Quaternion.Euler(tiltX, yaw, tiltZ), new Vector3(scale, scale, scale));
+                // Keep the LOD0 trunk collider; drop the LOD1 / LOD2 colliders.
+                foreach (MeshCollider mc in go.GetComponentsInChildren<MeshCollider>(true))
+                    if (!mc.gameObject.name.EndsWith("LOD0")) mc.enabled = false;
+                placedPalms.Add(new Vector2(x, z));
+                total++;
+            }
+        }
+
+        // Boulevard: both sidewalks, 12 m apart with a 6 m stagger between the two sides.
+        Line("West Boulevard Palm", true, -11.85f, -244f, 268f, 12f, 1.6f, 1.25f, 1.55f);
+        Line("East Boulevard Palm", true, 11.65f, -238f, 268f, 12f, 1.6f, 1.25f, 1.55f);
+        // Side street: north and south sidewalks, 11 m apart and staggered.
+        Line("Side Street North Palm", false, 39.5f, -82f, -16f, 11f, 1.2f, 1.15f, 1.4f);
+        Line("Side Street South Palm", false, 25.5f, -76.5f, -21.5f, 11f, 1.2f, 1.15f, 1.4f);
+        Debug.Log("[ViceCity] placed " + total + " imported palms");
+    }
+
+    // Building01Blue fills the hotel-row gap and the gaps between the backdrop towers (seen from the road along the boulevard and the side street).
+    static void BuildImportedBuildings(Transform parent)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BuildingPrefabPath);
+        if (prefab == null)
+        {
+            Debug.LogWarning("[ViceCity] missing building prefab " + BuildingPrefabPath);
+            return;
+        }
+        var buildingsRoot = new GameObject("Skyline Buildings (Building01Blue)").transform;
+        buildingsRoot.SetParent(parent, false);
+
+        // 1) Infill the 7 m alley between the south end of the hotels (z -138.1) and the south skyline block (z -145).
+        //    Rotated 90 deg: the 6.7 m side spans z, the 5.2 m depth spans x, front wall sits 1.3 m behind the hotel fronts.
+        var infill = PlacePrefab(prefab, buildingsRoot, "Hotel Row Infill (z -142)", new Vector3(-22.4f, 0f, -141.2f),
+            Quaternion.Euler(0f, 90f, 0f), new Vector3(1.05f, 1.75f, 2.9f));
+        var box = infill.AddComponent<BoxCollider>();
+        box.center = new Vector3(0.25f, 3.8f, 0f);
+        box.size = new Vector3(6.7f, 7.6f, 5.2f);
+
+        // 2) Skyline gap fillers in the back tower row (x ~ -91): one per gap between the backdrop towers.
+        float[] gaps = { -400f, -352f, -304f, -249f, -214.5f, -176.5f, -140.5f, -103.5f, -68f, -28f, 52f, 91.5f, 128f, 167f, 205f, 243.5f, 280.5f, 319f, 378f, 424f, 470f, 515f };
+        for (int i = 0; i < gaps.Length; i++)
+        {
+            var rng = new System.Random(ImportedSeed + 1000 + i * 7919);
+            float s = Rand(rng, 3.8f, 4.8f);
+            float sy = s * Rand(rng, 0.95f, 1.15f);
+            float x = -91f + Rand(rng, -2f, 2f);
+            PlacePrefab(prefab, buildingsRoot, "Skyline Blue " + (i + 1).ToString("00") + " (z " + Mathf.RoundToInt(gaps[i]) + ")",
+                new Vector3(x, 0f, gaps[i]), Quaternion.Euler(0f, 90f, 0f), new Vector3(s, sy, s));
+        }
+        Debug.Log("[ViceCity] placed " + (gaps.Length + 1) + " imported buildings");
+    }
+
+    // UNS_Water_Flat becomes the sea surface beside the beach, sized to the map edges and laid 3 cm above the old ocean shader plane.
+    static void BuildImportedWater(Transform parent)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(WaterPrefabPath);
+        if (prefab == null)
+        {
+            Debug.LogWarning("[ViceCity] missing water prefab " + WaterPrefabPath);
+            return;
+        }
+        var waterRoot = new GameObject("Sea Water (UNS_Water_Flat)").transform;
+        waterRoot.SetParent(parent, false);
+        // The imported plane is 100 x 100 m. Size 7 x 12 covers x 41..741 (from the shore foam line) and z -530..670 (map ends -420..560).
+        var go = PlacePrefab(prefab, waterRoot, "Sea Surface", new Vector3(391f, 0.43f, 70f), Quaternion.identity, new Vector3(7f, 1f, 12f));
+        var col = go.GetComponent<Collider>();
+        if (col != null) col.enabled = false;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
     }
 
     // ---------------------------------------------------------------- post profile
@@ -762,6 +1082,9 @@ public static class ViceCityBuilder
         AddMeshObject(envRoot, "Palm Trees", "SM_Palms", false, true);
         AddMeshObject(envRoot, "Beach Umbrellas, Loungers & Lifeguard Tower", "SM_BeachProps", false, true);
         AddMeshObject(envRoot, "Parked Cars", "SM_ParkedCars", true, true);
+
+        // ---- imported assets: Bricktown props, LP palms, Building01Blue skyline, UNS sea surface
+        BuildImportedCity(envRoot);
 
         // ---- camera
         var camGo = new GameObject("Main Camera");

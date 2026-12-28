@@ -41,9 +41,9 @@ public static class TrafficRoads
     /// One closed loop over the whole strip, right-hand traffic:
     /// north on the boulevard inner lane (x 1.85, z 50..260) -> U-turn far north -> south on the outer
     /// lane (x -4.9) through the junction down to z -240 -> U-turn far south -> north again and left into
-    /// the side street (lane z 35.0) -> U-turn at the west end -> back east (lane z 29.8) -> left turn onto
-    /// the northbound lane and north again. The loop starts north of the junction, so the crossing
-    /// passes never wrap around the array ends.
+    /// the side street (lane z 35.0) -> U-turn before the backdrop wall at x -78.3 -> back east (lane
+    /// z 29.8) -> left turn onto the northbound lane and north again. The loop starts north of the
+    /// junction, so the crossing passes never wrap around the array ends.
     /// </summary>
     public static TrafficRoute BuildBoulevardLoop()
     {
@@ -62,12 +62,13 @@ public static class TrafficRoads
         AddLine(pts, lim, 1.85f, -240f, 1.85f, 30f, BoulevardLimit);
         // 6. Left turn into the side street: centre (-3.15, 30), r 5.0, 0 -> 90 deg (ends at (-3.15, 35.0))
         AddArc(pts, lim, -3.15f, 30f, 5.0f, 0f, 90f, JunctionLimit);
-        // 7. Side street westbound, z = 35.0, x -3.15 -> -148.3
-        AddLine(pts, lim, -3.15f, 35f, -148.3f, 35f, SideStreetLimit);
-        // 8. U-turn at the west end: centre (-148.3, 32.4), r 2.6, 90 -> 270 deg
-        AddArc(pts, lim, -148.3f, 32.4f, 2.6f, 90f, 270f, UTurnLimit);
-        // 9. Side street eastbound, z = 29.8, x -148.3 -> -3.65
-        AddLine(pts, lim, -148.3f, 29.8f, -3.65f, 29.8f, SideStreetLimit);
+        // The side street is clear from x -9.5 to about x -85; the City Backdrop wall closes it at x -88.
+        // 7. Side street westbound, z = 35.0, x -3.15 -> -78.3
+        AddLine(pts, lim, -3.15f, 35f, -78.3f, 35f, SideStreetLimit);
+        // 8. U-turn before the wall: centre (-78.3, 32.4), r 2.6, 90 -> 270 deg (swings to x -80.9)
+        AddArc(pts, lim, -78.3f, 32.4f, 2.6f, 90f, 270f, UTurnLimit);
+        // 9. Side street eastbound, z = 29.8, x -78.3 -> -3.65
+        AddLine(pts, lim, -78.3f, 29.8f, -3.65f, 29.8f, SideStreetLimit);
         // 10. Left turn onto the northbound lane: centre (-3.65, 35.3), r 5.5, -90 -> 0 deg
         AddArc(pts, lim, -3.65f, 35.3f, 5.5f, -90f, 0f, JunctionLimit);
         // 11. Northbound, x = 1.85, z 35.3 -> 50 (closes the loop)
