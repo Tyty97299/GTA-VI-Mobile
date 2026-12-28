@@ -15,13 +15,13 @@ env:
   UNITY_CHANGESET: d6f3d73be958
   BUNDLE_ID: com.tyty97299.gtavimobile
   BUILD_METHOD: iPhoneBuildSetup.BuildXcodeProject
-  UNITY_EDITOR_PKG_URL: https://download.unity3d.com/download_unity/d6f3d73be958/MacEditorInstallerArm64/Unity-6000.7.1f1.pkg
+  UNITY_EDITOR_PKG_URL: https://download.unity3d.com/download_unity/d6f3d73be958/MacEditorInstaller/Unity-6000.7.1f1.pkg
   UNITY_IOS_PKG_URL: https://download.unity3d.com/download_unity/d6f3d73be958/MacEditorTargetInstaller/UnitySetup-iOS-Support-for-Editor-6000.7.1f1.pkg
 
 jobs:
   build:
     name: Build GTAVIMobile IPA
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 120
     outputs:
       version: ${{ steps.meta.outputs.version }}
@@ -80,7 +80,7 @@ jobs:
         timeout-minutes: 45
         run: |
           set -euo pipefail
-          echo "Downloading the Unity $UNITY_VERSION editor for Apple Silicon..."
+          echo "Downloading the Unity $UNITY_VERSION editor for Intel..."
           curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/Unity.pkg" "$UNITY_EDITOR_PKG_URL"
           echo "Downloading the iOS Build Support module installer..."
           curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/Unity-iOS.pkg" "$UNITY_IOS_PKG_URL"
@@ -352,7 +352,7 @@ jobs:
           body: |
             Unsigned GTA VI Mobile ${{ needs.build.outputs.version }} for iPhone (iOS 16.0 or later).
 
-            - Built by GitHub Actions on a `macos-15` runner from commit `${{ github.sha }}`.
+            - Built by GitHub Actions on a `macos-15-intel` runner from commit `${{ github.sha }}`.
             - Bundle id: `com.tyty97299.gtavimobile`. Bundle version: `${{ needs.build.outputs.version }}`. Build number: `1`.
             - The app is not signed and has no provisioning profile. Install it with LiveContainer or another sideload tool that signs with your own Apple ID.
             - IPA size: ${{ needs.build.outputs.ipa_bytes }} bytes.
