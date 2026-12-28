@@ -12,17 +12,14 @@ concurrency:
 
 env:
   UNITY_VERSION: 6000.7.1f1
-  UNITY_CHANGESET: d6f3d73be958
   BUNDLE_ID: com.tyty97299.gtavimobile
-  BUILD_METHOD: iPhoneBuildSetup.BuildXcodeProject
-  UNITY_EDITOR_PKG_URL: https://download.unity3d.com/download_unity/d6f3d73be958/MacEditorInstaller/Unity-6000.7.1f1.pkg
-  UNITY_IOS_PKG_URL: https://download.unity3d.com/download_unity/d6f3d73be958/MacEditorTargetInstaller/UnitySetup-iOS-Support-for-Editor-6000.7.1f1.pkg
+  XCODE_PROJECT_TAG_PREFIX: xcode-project-
 
 jobs:
   build:
     name: Build GTAVIMobile IPA
     runs-on: macos-15-intel
-    timeout-minutes: 120
+    timeout-minutes: 60
     outputs:
       version: ${{ steps.meta.outputs.version }}
       ipa_name: ${{ steps.meta.outputs.ipa_name }}
@@ -60,6 +57,116 @@ jobs:
           echo "App version: $VERSION"
           echo "IPA name: $IPA_NAME"
 
+      # Unity runs only on the owner's Windows PC now. The exported Xcode project is attached to a
+      # GitHub Release with a tag that starts with XCODE_PROJECT_TAG_PREFIX. This step lists the
+      # releases through the GitHub API and downloads the newest asset, so a new export needs no
+      # workflow change.
+      - name: Download the exported Xcode project from GitHub Releases
+        id: xcode_project
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ZIP="$RUNNER_TEMP/xcode-project.zip"
+          python3 - "$REPO" "$ZIP" "$XCODE_PROJECT_TAG_PREFIX" <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.request
+
+          repo, zip_path, prefix = sys.argv[1], sys.argv[2], sys.argv[3]
+          token = os.environ["GH_TOKEN"]
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "build-ipa-workflow",
+          }
+
+          def get_json(url):
+              req = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(req) as response:
+                  return json.load(response)
+
+          releases = []
+          for page in range(1, 11):
+              batch = get_json(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}")
+              if not batch:
+                  break
+              releases.extend(batch)
+              if len(batch) < 100:
+                  break
+
+          candidates = [
+              release for release in releases
+              if not release.get("draft") and release.get("tag_name", "").startswith(prefix)
+          ]
+          candidates.sort(key=lambda release: (release.get("created_at", ""), release.get("id", 0)), reverse=True)
+
+          chosen = None
+          asset = None
+          for release in candidates:
+              zips = [item for item in release.get("assets", []) if item.get("name", "").lower().endswith(".zip")]
+              if not zips:
+                  continue
+              zips.sort(key=lambda item: (item.get("created_at", ""), item.get("id", 0)), reverse=True)
+              chosen, asset = release, zips[0]
+              break
+
+          if chosen is None or asset is None:
+              print(f"::error::No published {prefix}* release with a .zip asset was found in {repo}.")
+              sys.exit(1)
+
+          print(f"Selected release: {chosen['tag_name']} (created {chosen.get('created_at', 'unknown')})")
+          print(f"Selected asset: {asset['name']} ({asset.get('size', 0)} bytes)")
+          print(f"Download URL: {asset['browser_download_url']}")
+
+          download_url = asset.get("url") or f"https://api.github.com/repos/{repo}/releases/assets/{asset['id']}"
+          download_headers = dict(headers)
+          download_headers["Accept"] = "application/octet-stream"
+          req = urllib.request.Request(download_url, headers=download_headers)
+          with urllib.request.urlopen(req) as response, open(zip_path, "wb") as handle:
+              while True:
+                  chunk = response.read(1024 * 1024)
+                  if not chunk:
+                      break
+                  handle.write(chunk)
+
+          expected = int(asset.get("size") or 0)
+          actual = os.path.getsize(zip_path)
+          if expected and actual != expected:
+              print(f"::error::Downloaded {actual} bytes, expected {expected} bytes for {asset['name']}.")
+              sys.exit(1)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"tag={chosen['tag_name']}\n")
+              output.write(f"asset={asset['name']}\n")
+              output.write(f"url={asset['browser_download_url']}\n")
+              output.write(f"bytes={actual}\n")
+          PY
+          rm -rf Builds/iOS
+          mkdir -p Builds/iOS
+          unzip -q "$ZIP" -d Builds/iOS
+          if [ ! -f Builds/iOS/Unity-iPhone.xcodeproj/project.pbxproj ]; then
+            NESTED=$(find Builds/iOS -maxdepth 4 -type d -name Unity-iPhone.xcodeproj -print -quit || true)
+            if [ -n "$NESTED" ]; then
+              SRC_ROOT=$(dirname "$NESTED")
+              echo "Moving the unzipped project from $SRC_ROOT into Builds/iOS."
+              shopt -s dotglob nullglob
+              mv "$SRC_ROOT"/* Builds/iOS/
+            fi
+          fi
+          rm -rf Builds/iOS/build
+          if [ ! -f Builds/iOS/Unity-iPhone.xcodeproj/project.pbxproj ]; then
+            echo "::error::Unity-iPhone.xcodeproj/project.pbxproj is missing after unzipping the release asset."
+            ls -la Builds/iOS || true
+            exit 1
+          fi
+          ls -la Builds/iOS
+          echo "Xcode project extracted to Builds/iOS from release ${{ steps.xcode_project.outputs.tag }}."
+
       - name: Select Xcode 26
         run: |
           set -euo pipefail
@@ -74,140 +181,6 @@ jobs:
           echo "Selected: $XCODE_APP"
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphoneos || true
-
-      - name: Install Unity 6000.7.1f1 with the iOS Build Support module
-        id: unity
-        timeout-minutes: 45
-        run: |
-          set -euo pipefail
-          echo "Downloading the Unity $UNITY_VERSION editor for Intel..."
-          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/Unity.pkg" "$UNITY_EDITOR_PKG_URL"
-          echo "Downloading the iOS Build Support module installer..."
-          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/Unity-iOS.pkg" "$UNITY_IOS_PKG_URL"
-          echo "Installing the Unity editor..."
-          sudo installer -pkg "$RUNNER_TEMP/Unity.pkg" -target /
-          echo "Installing the iOS Build Support module..."
-          sudo installer -pkg "$RUNNER_TEMP/Unity-iOS.pkg" -target /
-          rm -f "$RUNNER_TEMP/Unity.pkg" "$RUNNER_TEMP/Unity-iOS.pkg"
-
-          UNITY_APP=$(find /Applications/Unity -maxdepth 4 -type d -name "Unity.app" 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -z "$UNITY_APP" ]; then
-            echo "::error::Unity.app was not found under /Applications/Unity after the install."
-            ls -la /Applications/Unity || true
-            exit 1
-          fi
-          UNITY_BIN="$UNITY_APP/Contents/MacOS/Unity"
-          if [ ! -x "$UNITY_BIN" ]; then
-            echo "::error::The Unity editor binary was not found at $UNITY_BIN"
-            exit 1
-          fi
-
-          MODULE_DIR=$(find /Applications/Unity -maxdepth 6 -type d -path "*/PlaybackEngines/iOSSupport" 2>/dev/null | head -n 1 || true)
-          if [ -z "$MODULE_DIR" ]; then
-            echo "::error::The iOS Build Support module (PlaybackEngines/iOSSupport) was not found under /Applications/Unity."
-            exit 1
-          fi
-
-          # The project's own build method checks EditorApplication.applicationContentsPath/PlaybackEngines/iOSSupport.
-          EXPECTED_MODULE="$UNITY_APP/Contents/PlaybackEngines/iOSSupport"
-          if [ ! -d "$EXPECTED_MODULE" ]; then
-            mkdir -p "$(dirname "$EXPECTED_MODULE")"
-            ln -s "$MODULE_DIR" "$EXPECTED_MODULE"
-            echo "Linked the iOS module into $EXPECTED_MODULE"
-          fi
-
-          echo "Unity editor: $UNITY_BIN"
-          echo "iOS module: $MODULE_DIR"
-          echo "UNITY_APP=$UNITY_APP" >> "$GITHUB_ENV"
-          echo "UNITY_BIN=$UNITY_BIN" >> "$GITHUB_ENV"
-
-      - name: Activate the Unity license
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        run: |
-          set -euo pipefail
-          if [ -z "${UNITY_EMAIL:-}" ] || [ -z "${UNITY_PASSWORD:-}" ]; then
-            echo "::error::The repository secrets UNITY_EMAIL and UNITY_PASSWORD are not set. See docs/CI-IOS-BUILD.md."
-            exit 1
-          fi
-          LOG="$RUNNER_TEMP/unity-activate.log"
-          if [ -n "${UNITY_SERIAL:-}" ]; then
-            echo "Activating a Unity Pro/Plus seat with UNITY_SERIAL."
-            set +e
-            "$UNITY_BIN" -batchmode -nographics -quit \
-              -serial "$UNITY_SERIAL" \
-              -username "$UNITY_EMAIL" \
-              -password "$UNITY_PASSWORD" \
-              -logFile "$LOG"
-            CODE=$?
-            set -e
-            if [ "$CODE" -ne 0 ]; then
-              tail -n 80 "$LOG"
-              echo "::error::Unity serial activation failed (exit code $CODE)."
-              exit "$CODE"
-            fi
-            echo "activation_mode=serial" >> "$GITHUB_ENV"
-          else
-            CLIENT=$(find "$UNITY_APP/Contents" -type f -path "*UnityLicensingClient.app/Contents/MacOS/Unity.Licensing.Client" 2>/dev/null | head -n 1 || true)
-            if [ -z "$CLIENT" ]; then
-              echo "::error::Unity.Licensing.Client was not found inside $UNITY_APP."
-              exit 1
-            fi
-            echo "Licensing client: $CLIENT"
-            FLAGS=(--activate-all)
-            if "$CLIENT" --help 2>&1 | grep -q -- '--include-personal'; then
-              FLAGS+=(--include-personal)
-            fi
-            set +e
-            "$CLIENT" "${FLAGS[@]}" --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | tee "$LOG"
-            CODE=${PIPESTATUS[0]}
-            set -e
-            SEAT_MISSING=0
-            if grep -qi "No seat available" "$LOG"; then SEAT_MISSING=1; fi
-            if grep -qi "No license activation found for this computer" "$LOG" && ! grep -q "ASSIGN_SEAT" "$LOG"; then SEAT_MISSING=1; fi
-            if [ "$CODE" -ne 0 ] || [ "$SEAT_MISSING" -eq 1 ]; then
-              tail -n 80 "$LOG"
-              echo "::error::Unity Personal license activation failed. Check UNITY_EMAIL and UNITY_PASSWORD, and release any old seats at https://id.unity.com. See docs/CI-IOS-BUILD.md."
-              exit 1
-            fi
-            echo "activation_mode=personal" >> "$GITHUB_ENV"
-          fi
-          echo "Unity license activated."
-
-      - name: Export the Xcode project with Unity in batchmode
-        id: export
-        timeout-minutes: 60
-        run: |
-          set -euo pipefail
-          LOG="$RUNNER_TEMP/unity-build.log"
-          rm -rf Builds/iOS
-          set +e
-          "$UNITY_BIN" -batchmode -nographics -quit \
-            -buildTarget iOS \
-            -projectPath "$GITHUB_WORKSPACE" \
-            -executeMethod "$BUILD_METHOD" \
-            -logFile "$LOG"
-          CODE=$?
-          set -e
-          grep -E '^\[iPhoneSetup\]' "$LOG" | tail -n 40 || true
-          if [ "$CODE" -ne 0 ]; then
-            echo "::group::Last 120 lines of the Unity log"
-            tail -n 120 "$LOG" || true
-            echo "::endgroup::"
-            echo "::error::Unity Xcode export failed (exit code $CODE). Open the build-logs artifact and read unity-build.log."
-            exit "$CODE"
-          fi
-          if [ ! -f Builds/iOS/Unity-iPhone.xcodeproj/project.pbxproj ]; then
-            echo "::group::Last 120 lines of the Unity log"
-            tail -n 120 "$LOG" || true
-            echo "::endgroup::"
-            echo "::error::Unity exited with code 0, but Builds/iOS/Unity-iPhone.xcodeproj/project.pbxproj is missing."
-            exit 1
-          fi
-          ls -la Builds/iOS
-          echo "Xcode project exported to Builds/iOS."
 
       - name: Build the app without code signing (xcodebuild)
         id: xcodebuild
@@ -291,45 +264,9 @@ jobs:
         with:
           name: build-logs
           path: |
-            ${{ runner.temp }}/unity-activate.log
-            ${{ runner.temp }}/unity-build.log
             ${{ runner.temp }}/xcodebuild.log
-            ${{ runner.temp }}/unity-return.log
           if-no-files-found: ignore
           retention-days: 14
-
-      - name: Return the Unity license seat
-        if: always()
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        run: |
-          set -uo pipefail
-          if [ -z "${UNITY_BIN:-}" ] || [ ! -x "${UNITY_BIN:-}" ]; then exit 0; fi
-          if [ -z "${UNITY_EMAIL:-}" ] || [ -z "${UNITY_PASSWORD:-}" ]; then exit 0; fi
-          LOG="$RUNNER_TEMP/unity-return.log"
-          if [ "${activation_mode:-}" = "personal" ]; then
-            CLIENT=$(find "$UNITY_APP/Contents" -type f -path "*UnityLicensingClient.app/Contents/MacOS/Unity.Licensing.Client" 2>/dev/null | head -n 1 || true)
-            if [ -n "$CLIENT" ]; then
-              echo "Returning the Personal seat with Unity.Licensing.Client..."
-              "$CLIENT" --return-ulf 2>&1 | tee "$LOG" || true
-              if grep -qiE "Successfully returned|License has been returned" "$LOG"; then
-                exit 0
-              fi
-              echo "Trying the editor return-license command instead..."
-            fi
-          fi
-          "$UNITY_BIN" -batchmode -nographics -quit \
-            -returnlicense \
-            -username "$UNITY_EMAIL" \
-            -password "$UNITY_PASSWORD" \
-            -logFile "$LOG" || true
-          if grep -qiE "Successfully returned|License has been returned" "$LOG"; then
-            echo "Unity license returned."
-          else
-            echo "::warning::Could not confirm that the Unity license seat was returned. If later runs say no seats are available, release the seat at https://id.unity.com."
-            tail -n 30 "$LOG" || true
-          fi
 
   release:
     name: Publish v${{ needs.build.outputs.version }}
