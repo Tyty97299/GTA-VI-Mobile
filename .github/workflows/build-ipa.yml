@@ -1,0 +1,362 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UNITY_VERSION: 6000.7.1f1
+  UNITY_CHANGESET: d6f3d73be958
+  BUNDLE_ID: com.tyty97299.gtavimobile
+  BUILD_METHOD: iPhoneBuildSetup.BuildXcodeProject
+  UNITY_EDITOR_PKG_URL: https://download.unity3d.com/download_unity/d6f3d73be958/MacEditorInstallerArm64/Unity-6000.7.1f1.pkg
+  UNITY_IOS_PKG_URL: https://download.unity3d.com/download_unity/d6f3d73be958/MacEditorTargetInstaller/UnitySetup-iOS-Support-for-Editor-6000.7.1f1.pkg
+
+jobs:
+  build:
+    name: Build GTAVIMobile IPA
+    runs-on: macos-15
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      ipa_name: ${{ steps.meta.outputs.ipa_name }}
+      ipa_bytes: ${{ steps.package.outputs.ipa_bytes }}
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+
+      - name: Read the app version and check the project
+        id: meta
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 - <<'PY'
+          import pathlib, re
+          text = pathlib.Path("ProjectSettings/ProjectSettings.asset").read_text(encoding="utf-8", errors="replace")
+          match = re.search(r"^\s*bundleVersion:\s*(\S+)\s*$", text, re.M)
+          print(match.group(1).strip("\"'") if match else "")
+          PY
+          )
+          if [ -z "$VERSION" ]; then
+            echo "::error::bundleVersion was not found in ProjectSettings/ProjectSettings.asset"
+            exit 1
+          fi
+          if ! grep -q "m_EditorVersion: $UNITY_VERSION" ProjectSettings/ProjectVersion.txt; then
+            echo "::error::ProjectSettings/ProjectVersion.txt does not say $UNITY_VERSION"
+            exit 1
+          fi
+          if ! grep -q "$BUNDLE_ID" ProjectSettings/ProjectSettings.asset; then
+            echo "::error::Bundle id $BUNDLE_ID was not found in ProjectSettings/ProjectSettings.asset"
+            exit 1
+          fi
+          IPA_NAME="GTAVIMobile_v${VERSION}.ipa"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "ipa_name=$IPA_NAME" >> "$GITHUB_OUTPUT"
+          echo "App version: $VERSION"
+          echo "IPA name: $IPA_NAME"
+
+      - name: Select Xcode 26
+        run: |
+          set -euo pipefail
+          echo "Xcode versions on this runner:"
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$XCODE_APP" ]; then
+            echo "::error::No Xcode 26 was found under /Applications. Unity 6000.7 needs Xcode 26 or later."
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          echo "Selected: $XCODE_APP"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: Install Unity 6000.7.1f1 with the iOS Build Support module
+        id: unity
+        timeout-minutes: 45
+        run: |
+          set -euo pipefail
+          echo "Downloading the Unity $UNITY_VERSION editor for Apple Silicon..."
+          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/Unity.pkg" "$UNITY_EDITOR_PKG_URL"
+          echo "Downloading the iOS Build Support module installer..."
+          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/Unity-iOS.pkg" "$UNITY_IOS_PKG_URL"
+          echo "Installing the Unity editor..."
+          sudo installer -pkg "$RUNNER_TEMP/Unity.pkg" -target /
+          echo "Installing the iOS Build Support module..."
+          sudo installer -pkg "$RUNNER_TEMP/Unity-iOS.pkg" -target /
+          rm -f "$RUNNER_TEMP/Unity.pkg" "$RUNNER_TEMP/Unity-iOS.pkg"
+
+          UNITY_APP=$(find /Applications/Unity -maxdepth 4 -type d -name "Unity.app" 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$UNITY_APP" ]; then
+            echo "::error::Unity.app was not found under /Applications/Unity after the install."
+            ls -la /Applications/Unity || true
+            exit 1
+          fi
+          UNITY_BIN="$UNITY_APP/Contents/MacOS/Unity"
+          if [ ! -x "$UNITY_BIN" ]; then
+            echo "::error::The Unity editor binary was not found at $UNITY_BIN"
+            exit 1
+          fi
+
+          MODULE_DIR=$(find /Applications/Unity -maxdepth 6 -type d -path "*/PlaybackEngines/iOSSupport" 2>/dev/null | head -n 1 || true)
+          if [ -z "$MODULE_DIR" ]; then
+            echo "::error::The iOS Build Support module (PlaybackEngines/iOSSupport) was not found under /Applications/Unity."
+            exit 1
+          fi
+
+          # The project's own build method checks EditorApplication.applicationContentsPath/PlaybackEngines/iOSSupport.
+          EXPECTED_MODULE="$UNITY_APP/Contents/PlaybackEngines/iOSSupport"
+          if [ ! -d "$EXPECTED_MODULE" ]; then
+            mkdir -p "$(dirname "$EXPECTED_MODULE")"
+            ln -s "$MODULE_DIR" "$EXPECTED_MODULE"
+            echo "Linked the iOS module into $EXPECTED_MODULE"
+          fi
+
+          echo "Unity editor: $UNITY_BIN"
+          echo "iOS module: $MODULE_DIR"
+          echo "UNITY_APP=$UNITY_APP" >> "$GITHUB_ENV"
+          echo "UNITY_BIN=$UNITY_BIN" >> "$GITHUB_ENV"
+
+      - name: Activate the Unity license
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${UNITY_EMAIL:-}" ] || [ -z "${UNITY_PASSWORD:-}" ]; then
+            echo "::error::The repository secrets UNITY_EMAIL and UNITY_PASSWORD are not set. See docs/CI-IOS-BUILD.md."
+            exit 1
+          fi
+          LOG="$RUNNER_TEMP/unity-activate.log"
+          if [ -n "${UNITY_SERIAL:-}" ]; then
+            echo "Activating a Unity Pro/Plus seat with UNITY_SERIAL."
+            set +e
+            "$UNITY_BIN" -batchmode -nographics -quit \
+              -serial "$UNITY_SERIAL" \
+              -username "$UNITY_EMAIL" \
+              -password "$UNITY_PASSWORD" \
+              -logFile "$LOG"
+            CODE=$?
+            set -e
+            if [ "$CODE" -ne 0 ]; then
+              tail -n 80 "$LOG"
+              echo "::error::Unity serial activation failed (exit code $CODE)."
+              exit "$CODE"
+            fi
+            echo "activation_mode=serial" >> "$GITHUB_ENV"
+          else
+            CLIENT=$(find "$UNITY_APP/Contents" -type f -path "*UnityLicensingClient.app/Contents/MacOS/Unity.Licensing.Client" 2>/dev/null | head -n 1 || true)
+            if [ -z "$CLIENT" ]; then
+              echo "::error::Unity.Licensing.Client was not found inside $UNITY_APP."
+              exit 1
+            fi
+            echo "Licensing client: $CLIENT"
+            FLAGS=(--activate-all)
+            if "$CLIENT" --help 2>&1 | grep -q -- '--include-personal'; then
+              FLAGS+=(--include-personal)
+            fi
+            set +e
+            "$CLIENT" "${FLAGS[@]}" --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | tee "$LOG"
+            CODE=${PIPESTATUS[0]}
+            set -e
+            SEAT_MISSING=0
+            if grep -qi "No seat available" "$LOG"; then SEAT_MISSING=1; fi
+            if grep -qi "No license activation found for this computer" "$LOG" && ! grep -q "ASSIGN_SEAT" "$LOG"; then SEAT_MISSING=1; fi
+            if [ "$CODE" -ne 0 ] || [ "$SEAT_MISSING" -eq 1 ]; then
+              tail -n 80 "$LOG"
+              echo "::error::Unity Personal license activation failed. Check UNITY_EMAIL and UNITY_PASSWORD, and release any old seats at https://id.unity.com. See docs/CI-IOS-BUILD.md."
+              exit 1
+            fi
+            echo "activation_mode=personal" >> "$GITHUB_ENV"
+          fi
+          echo "Unity license activated."
+
+      - name: Export the Xcode project with Unity in batchmode
+        id: export
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/unity-build.log"
+          rm -rf Builds/iOS
+          set +e
+          "$UNITY_BIN" -batchmode -nographics -quit \
+            -buildTarget iOS \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod "$BUILD_METHOD" \
+            -logFile "$LOG"
+          CODE=$?
+          set -e
+          grep -E '^\[iPhoneSetup\]' "$LOG" | tail -n 40 || true
+          if [ "$CODE" -ne 0 ]; then
+            echo "::group::Last 120 lines of the Unity log"
+            tail -n 120 "$LOG" || true
+            echo "::endgroup::"
+            echo "::error::Unity Xcode export failed (exit code $CODE). Open the build-logs artifact and read unity-build.log."
+            exit "$CODE"
+          fi
+          if [ ! -f Builds/iOS/Unity-iPhone.xcodeproj/project.pbxproj ]; then
+            echo "::group::Last 120 lines of the Unity log"
+            tail -n 120 "$LOG" || true
+            echo "::endgroup::"
+            echo "::error::Unity exited with code 0, but Builds/iOS/Unity-iPhone.xcodeproj/project.pbxproj is missing."
+            exit 1
+          fi
+          ls -la Builds/iOS
+          echo "Xcode project exported to Builds/iOS."
+
+      - name: Build the app without code signing (xcodebuild)
+        id: xcodebuild
+        timeout-minutes: 45
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/xcodebuild.log"
+          cd Builds/iOS
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$LOG"
+
+      - name: Pack the unsigned IPA
+        id: package
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.meta.outputs.version }}"
+          IPA_NAME="${{ steps.meta.outputs.ipa_name }}"
+          APP_PATH=$(find Builds/iOS/build/Build/Products/Release-iphoneos -maxdepth 1 -type d -name '*.app' -print -quit)
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "::error::No .app bundle was found in Builds/iOS/build/Build/Products/Release-iphoneos"
+            ls -la Builds/iOS/build/Build/Products || true
+            exit 1
+          fi
+          INFO="$APP_PATH/Info.plist"
+          if [ ! -f "$INFO" ]; then
+            echo "::error::Info.plist is missing in $APP_PATH"
+            exit 1
+          fi
+          APP_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO")
+          APP_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO")
+          APP_BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$INFO")
+          APP_EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$INFO")
+          APP_DISPLAY=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$INFO" 2>/dev/null || /usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$INFO")
+          echo "App bundle: $APP_PATH"
+          echo "Display name: $APP_DISPLAY"
+          echo "Bundle id: $APP_BUNDLE"
+          echo "Version: $APP_VERSION (build $APP_BUILD)"
+          if [ ! -f "$APP_PATH/$APP_EXEC" ]; then
+            echo "::error::The app executable $APP_EXEC is missing in $APP_PATH"
+            exit 1
+          fi
+          if [ "$APP_VERSION" != "$VERSION" ]; then
+            echo "::error::The built app version $APP_VERSION does not match bundleVersion $VERSION in ProjectSettings/ProjectSettings.asset. Check BundleVersion in Assets/ViceCity/Editor/iPhoneBuildSetup.cs."
+            exit 1
+          fi
+          if [ "$APP_BUNDLE" != "$BUNDLE_ID" ]; then
+            echo "::error::The built app bundle id $APP_BUNDLE does not match $BUNDLE_ID"
+            exit 1
+          fi
+          rm -rf Payload "$IPA_NAME"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload "$IPA_NAME"
+          unzip -l "$IPA_NAME" | grep -q "Payload/.*\.app/Info.plist"
+          SIZE=$(stat -f%z "$IPA_NAME")
+          echo "IPA size in bytes: $SIZE"
+          test "$SIZE" -gt 1000000
+          echo "ipa_bytes=$SIZE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTAVIMobile-unsigned-ipa
+          path: ${{ steps.meta.outputs.ipa_name }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload the logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            ${{ runner.temp }}/unity-activate.log
+            ${{ runner.temp }}/unity-build.log
+            ${{ runner.temp }}/xcodebuild.log
+            ${{ runner.temp }}/unity-return.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Return the Unity license seat
+        if: always()
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -uo pipefail
+          if [ -z "${UNITY_BIN:-}" ] || [ ! -x "${UNITY_BIN:-}" ]; then exit 0; fi
+          if [ -z "${UNITY_EMAIL:-}" ] || [ -z "${UNITY_PASSWORD:-}" ]; then exit 0; fi
+          LOG="$RUNNER_TEMP/unity-return.log"
+          if [ "${activation_mode:-}" = "personal" ]; then
+            CLIENT=$(find "$UNITY_APP/Contents" -type f -path "*UnityLicensingClient.app/Contents/MacOS/Unity.Licensing.Client" 2>/dev/null | head -n 1 || true)
+            if [ -n "$CLIENT" ]; then
+              echo "Returning the Personal seat with Unity.Licensing.Client..."
+              "$CLIENT" --return-ulf 2>&1 | tee "$LOG" || true
+              if grep -qiE "Successfully returned|License has been returned" "$LOG"; then
+                exit 0
+              fi
+              echo "Trying the editor return-license command instead..."
+            fi
+          fi
+          "$UNITY_BIN" -batchmode -nographics -quit \
+            -returnlicense \
+            -username "$UNITY_EMAIL" \
+            -password "$UNITY_PASSWORD" \
+            -logFile "$LOG" || true
+          if grep -qiE "Successfully returned|License has been returned" "$LOG"; then
+            echo "Unity license returned."
+          else
+            echo "::warning::Could not confirm that the Unity license seat was returned. If later runs say no seats are available, release the seat at https://id.unity.com."
+            tail -n 30 "$LOG" || true
+          fi
+
+  release:
+    name: Publish v${{ needs.build.outputs.version }}
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - name: Download the IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: GTAVIMobile-unsigned-ipa
+          path: dist
+
+      - name: Create or update the v${{ needs.build.outputs.version }} release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.build.outputs.version }}
+          name: v${{ needs.build.outputs.version }}
+          body: |
+            Unsigned GTA VI Mobile ${{ needs.build.outputs.version }} for iPhone (iOS 16.0 or later).
+
+            - Built by GitHub Actions on a `macos-15` runner from commit `${{ github.sha }}`.
+            - Bundle id: `com.tyty97299.gtavimobile`. Bundle version: `${{ needs.build.outputs.version }}`. Build number: `1`.
+            - The app is not signed and has no provisioning profile. Install it with LiveContainer or another sideload tool that signs with your own Apple ID.
+            - IPA size: ${{ needs.build.outputs.ipa_bytes }} bytes.
+          files: dist/${{ needs.build.outputs.ipa_name }}
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          make_latest: true
