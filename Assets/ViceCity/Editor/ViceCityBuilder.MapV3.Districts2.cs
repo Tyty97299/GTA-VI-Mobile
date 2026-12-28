@@ -137,9 +137,10 @@ public static partial class ViceCityBuilder
         foreach (float hx in new[] { -128f, -114f, -101f })
             House(c, rng, hx, -561f, 0f, 8.8f + (float)rng.NextDouble(), 8.0f + (float)rng.NextDouble() * 0.8f, rng.NextDouble() < 0.35 ? 2 : 1);
         // extra yard trees between the lots and along the ring road north side (behind the strip mall)
-        for (int i = 0; i < 16; i++)
+        // x -260..-112 only: the row stops west of the SE corner and the connector road (x -58..8, z -464..-420)
+        for (int i = 0; i < 12; i++)
         {
-            float tx = -262f + i * 17.5f + (float)rng.NextDouble() * 5f;
+            float tx = -258f + i * 13f + (float)rng.NextDouble() * 4f;
             float tz = -451.5f - (float)rng.NextDouble() * 3f;
             Tree(c, tx, tz, 0.9f + (float)rng.NextDouble() * 0.5f, rng.Next(40));
         }

@@ -1252,7 +1252,7 @@ public static partial class ViceCityBuilder
 
         // ---- sports car (body + wheel from g_sportscar.py)
         var carGo = new GameObject("SportsCar");
-        carGo.transform.position = new Vector3(4.6f, 0.02f, -76f);
+        carGo.transform.position = new Vector3(6.0f, 0.02f, -76f);   // parked at the kerb, clear of the traffic lane
         carGo.transform.rotation = Quaternion.identity; // car +Z points east along the boulevard
         var rb = carGo.AddComponent<Rigidbody>();
         rb.mass = 1100f;

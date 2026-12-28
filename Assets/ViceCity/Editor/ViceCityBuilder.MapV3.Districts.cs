@@ -126,11 +126,14 @@ public static partial class ViceCityBuilder
             BoxE(c, "MI_Cloth_Coral", fx + 0.05f, fx + 1.9f, 8.2f, 9.4f, 742.1f, 742.22f, 2f, 2f, null, 62);
         }
 
-        // ---- towers: 21 glass / office towers in three rows
+        // ---- towers: glass / office towers in rows north of the avenue, behind the south storefronts,
+        // and along the south side west of Tower Street (the NE corner island stays clear of towers)
         var towers = new (float x, float z, float w, float d, float h, int m)[]
         {
             // south of the avenue (between the old skyline and the storefront row)
-            (-97f, 588f, 24f, 28f, 58f, 0), (-65f, 588f, 26f, 28f, 42f, 5), (-34f, 588f, 28f, 28f, 76f, 1), (-2f, 588f, 26f, 28f, 94f, 2), (25f, 588f, 20f, 28f, 50f, 3),
+            (-97f, 588f, 24f, 28f, 58f, 0), (-65f, 588f, 26f, 28f, 42f, 5), (25f, 588f, 20f, 28f, 50f, 3),
+            // south of the avenue, west of Tower Street (empty slab between the avenue and the old strip north end)
+            (-166f, 590f, 28f, 30f, 64f, 4), (-204f, 590f, 30f, 30f, 88f, 3), (-235f, 590f, 22f, 30f, 54f, 5), (-322f, 590f, 26f, 30f, 70f, 1),
             // north of the avenue, first row
             (-322f, 672f, 28f, 36f, 56f, 0), (-286f, 672f, 30f, 36f, 88f, 3), (-248f, 672f, 32f, 36f, 48f, 4), (-206f, 672f, 34f, 36f, 112f, 2), (-168f, 672f, 32f, 36f, 70f, 1),
             (-86f, 672f, 30f, 36f, 78f, 1), (-48f, 672f, 32f, 36f, 98f, 0), (-10f, 672f, 32f, 36f, 54f, 5), (24f, 672f, 24f, 36f, 64f, 3),
@@ -146,8 +149,9 @@ public static partial class ViceCityBuilder
             TowerBox(c, t.x, t.z, t.w, t.d, t.h, shaft, baseMat, i);
         }
 
-        // ---- street-level storefront rows along both sides of the avenue (imported Building01Blue)
-        for (int i = 0; i < 12; i++)
+        // ---- street-level storefront rows along both sides of the avenue (imported Building01Blue).
+        // Seven bays per side: the row stops at x -35 so the NE corner arc (x -58..8, z 569..639) stays open.
+        for (int i = 0; i < 7; i++)
         {
             float bx = -104f + i * 11.5f;
             PlaceBuilding(propsRoot, "Downtown Storefront S " + (i + 1).ToString("00"), bx, 0f, 610.0f, 0f, 1.1f, 1.45f, 1.0f);
@@ -160,8 +164,8 @@ public static partial class ViceCityBuilder
         for (float x = -334f; x <= 26f; x += 26f)
         {
             if (x > -144f && x < -104f) continue;
-            StreetLamp(c, x, 613.8f, 0f);
-            StreetLamp(c, x + 13f, 638.2f, 180f);
+            if (!InCornerZone(x, 613.8f, 0.5f)) StreetLamp(c, x, 613.8f, 0f);
+            if (!InCornerZone(x + 13f, 638.2f, 0.5f)) StreetLamp(c, x + 13f, 638.2f, 180f);
         }
         for (float z = 576f; z <= 606f; z += 24f) { StreetLamp(c, -112.1f, z, 270f); StreetLamp(c, -135.9f, z + 8f, 90f); }
         for (float z = 650f; z <= 734f; z += 24f) { StreetLamp(c, -112.1f, z, 270f); StreetLamp(c, -135.9f, z + 8f, 90f); }
@@ -174,8 +178,12 @@ public static partial class ViceCityBuilder
         for (float x = -336f; x <= 32f; x += 15f)
         {
             if (x > -148f && x < -100f) continue;
-            PlacePalm(propsRoot, "Downtown Palm " + (++pi).ToString("00"), x + Rand(prng, -1.2f, 1.2f), 0.16f, 614.8f, Rand(prng, 0f, 360f), Rand(prng, 1.15f, 1.45f));
-            PlacePalm(propsRoot, "Downtown Palm " + (++pi).ToString("00"), x + 7f + Rand(prng, -1.2f, 1.2f), 0.16f, 637.5f, Rand(prng, 0f, 360f), Rand(prng, 1.15f, 1.45f));
+            // the avenue sidewalk runs x -234..-30; west of that is the corner arc / bay apron
+            float psx = x + Rand(prng, -1.2f, 1.2f), pnx = x + 7f + Rand(prng, -1.2f, 1.2f);
+            if (x > -232f && x < -32f && !InCornerZone(psx, 614.8f, 1.0f))
+                PlacePalm(propsRoot, "Downtown Palm " + (++pi).ToString("00"), psx, 0.16f, 614.8f, Rand(prng, 0f, 360f), Rand(prng, 1.15f, 1.45f));
+            if (x + 7f > -232f && x + 7f < -32f && !InCornerZone(pnx, 637.5f, 1.0f))
+                PlacePalm(propsRoot, "Downtown Palm " + (++pi).ToString("00"), pnx, 0.16f, 637.5f, Rand(prng, 0f, 360f), Rand(prng, 1.15f, 1.45f));
         }
         for (float z = 574f; z <= 738f; z += 14f)
         {

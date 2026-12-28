@@ -746,6 +746,22 @@ public static partial class ViceCityBuilder
         FaceZ(c, "M_Concrete", b, x0, x1, MapSlabTop, SY, side > 0, 4f, 4f);
     }
 
+    /// <summary>True inside a ring corner (road + sidewalks + margin) on the quadrant that the corner arc sweeps. Keeps buildings, palms and lamps out of the four corner arcs.</summary>
+    static bool InCornerZone(float x, float z, float margin = 1.5f)
+    {
+        float r = MapR + RHalf + SWalk + margin;
+        float[] cx = { MapXE - MapR, MapXW + MapR, MapXW + MapR, MapXE - MapR };
+        float[] cz = { MapZN - MapR, MapZN - MapR, MapZS + MapR, MapZS + MapR };
+        for (int i = 0; i < 4; i++)
+        {
+            float dx = x - cx[i], dz = z - cz[i];
+            // quadrant order: NE (+,+), NW (-,+), SW (-,-), SE (+,-)
+            bool quad = i == 0 ? (dx > 0f && dz > 0f) : i == 1 ? (dx < 0f && dz > 0f) : i == 2 ? (dx < 0f && dz < 0f) : (dx > 0f && dz < 0f);
+            if (quad && dx * dx + dz * dz < r * r) return true;
+        }
+        return false;
+    }
+
     static void RingQuad(Chunk c, string mat, float cx, float cz, float r0, float r1, float a0, float a1, float y, float uTile, float vTile)
     {
         Vector2 pA0 = new Vector2(cx + Mathf.Cos(a0 * Mathf.Deg2Rad) * r0, cz + Mathf.Sin(a0 * Mathf.Deg2Rad) * r0);
