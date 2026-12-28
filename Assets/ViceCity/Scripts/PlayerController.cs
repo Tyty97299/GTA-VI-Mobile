@@ -16,6 +16,9 @@ public class PlayerController : MonoBehaviour
     public float gravity = -20f;
     public float enterRange = 3.8f;
 
+    [Header("Health")]
+    public float maxHealth = 100f;
+
     private CharacterController cc;
     private float verticalVel;
     private float phase;
@@ -23,6 +26,7 @@ public class PlayerController : MonoBehaviour
     private bool inCar;
     private Vector3 facing = Vector3.forward;
     private float aimKick;
+    private Vector3 lastPos;
 
     // The car the player started with (the scene sports car); kept so it can always be re-entered.
     private CarController ownedCar;
@@ -34,6 +38,16 @@ public class PlayerController : MonoBehaviour
     [System.NonSerialized] public Vector3 aimPosePoint;
 
     public bool InCar => inCar;
+    public float Health { get; private set; }
+    public float MaxHealth => maxHealth;
+    public float HealthRatio => maxHealth > 0f ? Mathf.Clamp01(Health / maxHealth) : 0f;
+    public bool IsDead => Health <= 0f;
+    public float LastDamageTime { get; private set; } = -10f;
+    /// <summary>Planar speed on foot in metres per second (0 while driving).</summary>
+    public float CurrentSpeed { get; private set; }
+    /// <summary>On foot and almost still: the police can make an arrest.</summary>
+    public bool IsOnFootStill => !inCar && CurrentSpeed < 1.3f;
+    public CarController OwnedCar => ownedCar;
 
     /// <summary>The car within reach right now (owned car or any traffic car), or null.</summary>
     public CarController NearestCar => nearestCar;
@@ -51,6 +65,8 @@ public class PlayerController : MonoBehaviour
     {
         cc = GetComponent<CharacterController>();
         ownedCar = car;
+        Health = maxHealth;
+        lastPos = transform.position;
     }
 
     private void FindNearestCar()
@@ -59,7 +75,7 @@ public class PlayerController : MonoBehaviour
         CarController bestCar = null;
         EnterableCar bestEc = null;
 
-        if (ownedCar != null && !ownedCar.DrivenByPlayer)
+        if (ownedCar != null && !ownedCar.DrivenByPlayer && !ownedCar.Wrecked)
         {
             float d = Vector3.Distance(transform.position, ownedCar.transform.position);
             if (d < best) { best = d; bestCar = ownedCar; bestEc = null; }
@@ -69,7 +85,7 @@ public class PlayerController : MonoBehaviour
         for (int i = 0; i < all.Count; i++)
         {
             EnterableCar ec = all[i];
-            if (ec == null || ec.car == null || ec.car.DrivenByPlayer) continue;
+            if (ec == null || ec.car == null || ec.car.DrivenByPlayer || ec.car.Wrecked) continue;
             float d = Vector3.Distance(transform.position, ec.transform.position);
             if (d < best) { best = d; bestCar = ec.car; bestEc = ec; }
         }
@@ -84,6 +100,8 @@ public class PlayerController : MonoBehaviour
         {
             nearestCar = null;
             nearestEnterable = null;
+            CurrentSpeed = 0f;
+            lastPos = transform.position;
             return;
         }
 
@@ -145,10 +163,15 @@ public class PlayerController : MonoBehaviour
         AnimateLimbs(move.magnitude, run);
 
         bool interact = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract();
-        if (interact && CanEnterCar && nearestCar != null)
+        if (interact)
         {
-            EnterCar(nearestCar);
+            if (CanEnterCar && nearestCar != null) EnterCar(nearestCar);
+            else if (WorldMarkers.Instance != null) WorldMarkers.Instance.TryInteract(this);
         }
+
+        float dt = Time.deltaTime;
+        if (dt > 0.0001f) CurrentSpeed = GameUtil.FlatDist(transform.position, lastPos) / dt;
+        lastPos = transform.position;
     }
 
     private void AnimateLimbs(float movingAmount, bool running)
@@ -176,6 +199,20 @@ public class PlayerController : MonoBehaviour
     /// <summary>Small arm kick on a shot (called by WeaponSystem).</summary>
     public void KickAim() { aimKick = 1f; }
 
+    /// <summary>Lowers player health (police bullets, angry pedestrians).</summary>
+    public void TakeDamage(float amount)
+    {
+        if (amount <= 0f || Health <= 0f) return;
+        Health = Mathf.Max(0f, Health - amount);
+        LastDamageTime = Time.time;
+    }
+
+    /// <summary>Restores full health (clinic, respawn).</summary>
+    public void HealFull()
+    {
+        Health = maxHealth;
+    }
+
     /// <summary>Enters the current car (kept for existing callers).</summary>
     public void EnterCar()
     {
@@ -186,6 +223,9 @@ public class PlayerController : MonoBehaviour
     public void EnterCar(CarController target)
     {
         if (target == null) return;
+        bool stolenCar = target != ownedCar;
+        bool firstSteal = stolenCar && !target.stolen;
+
         car = target;
         inCar = true;
         nearestCar = null;
@@ -195,10 +235,19 @@ public class PlayerController : MonoBehaviour
 
         // Taking a traffic car: the AI driver stops and the driver leaves and flees.
         EnterableCar ec = target.GetComponent<EnterableCar>();
+        bool hadDriver = ec != null && ec.HasDriver;
         if (ec != null) ec.OnPlayerEnter();
 
         target.Enter(this);
         if (followCam != null) followCam.SetTarget(target.transform, 8.8f, 1.9f);
+
+        if (firstSteal)
+        {
+            target.stolen = true;
+            if (WantedSystem.Instance != null)
+                WantedSystem.Instance.ReportCrime(hadDriver ? CrimeType.Carjack : CrimeType.CarTheft, target.transform.position, true);
+            WorldEvents.RaiseCarjack(target.transform.position, true);
+        }
     }
 
     public void ExitCar(Vector3 worldPos)
@@ -207,13 +256,55 @@ public class PlayerController : MonoBehaviour
         if (cc != null) cc.enabled = true;
         if (model != null) model.gameObject.SetActive(true);
         inCar = false;
+        lastPos = transform.position;
+        CurrentSpeed = 0f;
         if (followCam != null) followCam.SetTarget(transform, 5.4f, 1.5f);
+    }
+
+    /// <summary>Puts the player back on foot at a safe spot, out of any car, with the camera snapped behind.</summary>
+    public void ResetToSafeSpot(Vector3 pos)
+    {
+        if (inCar)
+        {
+            CarController current = car;
+            if (current != null) current.ForceStop();
+            inCar = false;
+            if (cc != null) cc.enabled = true;
+            if (model != null) model.gameObject.SetActive(true);
+            car = ownedCar;
+            if (followCam != null) followCam.SetTarget(transform, 5.4f, 1.5f);
+        }
+        if (ownedCar != null)
+        {
+            ownedCar.stolen = false;
+            ownedCar.Repair();
+        }
+        float groundY = GameUtil.GroundY(pos.x, pos.z, pos.y - 0.1f, 2.5f, 8f);
+        if (cc != null) cc.enabled = false;
+        transform.position = new Vector3(pos.x, groundY + 0.08f, pos.z);
+        if (cc != null) cc.enabled = true;
+        verticalVel = 0f;
+        aimPose = false;
+        nearestCar = null;
+        nearestEnterable = null;
+        CurrentSpeed = 0f;
+        lastPos = transform.position;
+        if (followCam != null)
+        {
+            followCam.SetTarget(transform, 5.4f, 1.5f);
+            followCam.SnapNow();
+        }
     }
 
     private void OnGUI()
     {
         if (inCar) return;
         if (MobileTouchInput.Active) return;
+        if (WorldMarkers.Instance != null && WorldMarkers.Instance.CurrentPrompt.Length > 0)
+        {
+            GUI.Label(new Rect(20, Screen.height - 46, 760, 26), WorldMarkers.Instance.CurrentPrompt);
+            return;
+        }
         if (nearestCar != null)
         {
             if (NearDriverCar) GUI.Label(new Rect(20, Screen.height - 46, 520, 26), "Press E / ENTER to jack the traffic car");

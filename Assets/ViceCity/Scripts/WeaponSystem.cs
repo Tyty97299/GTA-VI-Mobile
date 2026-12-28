@@ -419,6 +419,11 @@ public class WeaponSystem : MonoBehaviour
         EmitMuzzleFlash(muzzlePos);
         EmitImpact(end, normal, hitSomething);
 
+        // Gunfire is heard by pedestrians, watched by witnesses and raises the wanted level.
+        WorldEvents.RaiseGunshot(muzzlePos, true);
+        if (WantedSystem.Instance != null && player != null)
+            WantedSystem.Instance.ReportCrime(CrimeType.Gunfire, player.transform.position, true);
+
         // Recoil: camera kick and gun kick.
         if (followCam != null) followCam.AddRecoil(w.recoilPitch * (locked ? 0.75f : 1f));
         if (player != null) player.KickAim();

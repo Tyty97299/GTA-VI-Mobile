@@ -46,6 +46,12 @@ public class ThirdPersonCamera : MonoBehaviour
         if (target != null) SnapToTarget();
     }
 
+    /// <summary>Jumps the camera to its normal place behind the target (after a respawn or teleport).</summary>
+    public void SnapNow()
+    {
+        if (target != null) SnapToTarget();
+    }
+
     private void SnapToTarget()
     {
         Vector3 pivot = target.position + Vector3.up * height;

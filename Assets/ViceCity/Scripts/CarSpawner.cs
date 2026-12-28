@@ -14,6 +14,9 @@ public class CarSpawner : MonoBehaviour
 
     public int targetTraffic = 10;
     public int poolSize = 12;
+    /// <summary>Optional separate prefab for the sedan traffic cars (imported yellow sedan). Loaded from Resources/Traffic/TrafficCar_Sedan when left empty.</summary>
+    public GameObject sedanPrefab;
+    public int sedanSlotEvery = 3;          // every Nth pool slot is the sedan
     public float minSpawnDistance = 58f;
     public float maxSpawnDistance = 115f;
     public float despawnDistance = 150f;     // traffic cars farther than this go back to the pool
@@ -95,7 +98,13 @@ public class CarSpawner : MonoBehaviour
         for (int i = 0; i < poolSize; i++)
         {
             string variant = VariantNames[i % VariantNames.Length];
-            GameObject prefab = Resources.Load<GameObject>("Traffic/TrafficCar_" + variant);
+            bool useSedan = sedanSlotEvery > 0 && i % sedanSlotEvery == 0;
+            GameObject prefab = null;
+            if (useSedan)
+            {
+                prefab = sedanPrefab != null ? sedanPrefab : Resources.Load<GameObject>("Traffic/TrafficCar_Sedan");
+            }
+            if (prefab == null) prefab = Resources.Load<GameObject>("Traffic/TrafficCar_" + variant);
             GameObject go = null;
             if (prefab != null)
             {
@@ -124,10 +133,25 @@ public class CarSpawner : MonoBehaviour
             ec.car = car;
             ec.ai = ai;
             ec.hasDriver = true;
+            ec.enabled = true;
             if (drivers != null && drivers.Length > 0) ec.SetDriver(drivers[i % drivers.Length]);
 
             slots[i] = new PoolSlot { go = go, car = car, ai = ai, enterable = ec };
         }
+    }
+
+    /// <summary>Takes a pooled car out of service for good (sold at the chop shop). No-op for the player's own car.</summary>
+    public bool ConsumeCar(CarController car)
+    {
+        if (slots == null || car == null) return false;
+        for (int i = 0; i < slots.Length; i++)
+        {
+            PoolSlot s = slots[i];
+            if (s == null || s.car != car) continue;
+            if (s.active) Recycle(s);
+            return true;
+        }
+        return false;
     }
 
     private void Update()
@@ -277,6 +301,7 @@ public class CarSpawner : MonoBehaviour
             body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ | RigidbodyConstraints.FreezePositionY;
         }
         s.enterable.hasDriver = true;
+        s.car.stolen = false;       // a fresh traffic car is not stolen, even if the pooled slot was used before
         s.ai.car = s.car;
         s.ai.Begin(route, idx);
         s.car.player = null;

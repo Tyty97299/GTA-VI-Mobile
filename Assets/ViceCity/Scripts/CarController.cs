@@ -37,6 +37,12 @@ public class CarController : MonoBehaviour
     public float brakeLightBoost = 3.5f;
     public float reverseLightBoost = 2.2f;
 
+    [Header("Condition")]
+    public float maxHealth = 100f;
+    public float health = 100f;
+    /// <summary>True when the player took this car from traffic (or from the street). It can be sold at the chop shop.</summary>
+    public bool stolen;
+
     private VehicleProfile profile;
     private Transform body;
     private Renderer tailRenderer;
@@ -87,6 +93,57 @@ public class CarController : MonoBehaviour
     public float EngineLoad { get; private set; }
     public bool Braking => brakingNow;
     public bool Reversing => reversingNow;
+    public float Health => health;
+    public float MaxHealth => maxHealth;
+    public float HealthRatio => maxHealth > 0f ? Mathf.Clamp01(health / maxHealth) : 0f;
+    public bool Wrecked => health <= 0f;
+    public float LastDamageTime { get; private set; } = -10f;
+    private float lastCrashTime = -10f;
+
+    /// <summary>Lowers car health (crashes, police ramming, bullets). Zero health means the car is wrecked.</summary>
+    public void ApplyDamage(float amount)
+    {
+        if (amount <= 0f || health <= 0f) return;
+        health = Mathf.Max(0f, health - amount);
+        LastDamageTime = Time.time;
+    }
+
+    /// <summary>Restores the car to full condition (garage repair, respawn after a bust).</summary>
+    public void Repair()
+    {
+        health = maxHealth;
+    }
+
+    /// <summary>Stops the car at once and leaves it parked (used when the player respawns after a bust).</summary>
+    public void ForceStop()
+    {
+        if (driving) ClearDrivingState();
+        aiDriven = false;
+        throttle = 0f;
+        steerInput = 0f;
+        aiThrottle = 0f;
+        aiSteer = 0f;
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.isKinematic = true;
+        }
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        if (!driving || rb == null) return;
+        if (Time.time - lastCrashTime < 0.2f) return;
+        float impact = collision.relativeVelocity.magnitude;
+        if (impact < 6f) return;
+        if (collision.contactCount > 0 && collision.GetContact(0).normal.y > 0.6f) return;   // landing on the road, not a crash
+        lastCrashTime = Time.time;
+        float dmg = (impact - 6f) * 2.2f;
+        if (dmg <= 0.5f) return;
+        ApplyDamage(dmg);
+        WorldEvents.RaiseCrash(transform.position, impact);
+    }
 
     /// <summary>True when the driver may leave the car (nearly stopped and past the enter cooldown).</summary>
     public bool CanExitCar => driving && !aiDriven && Time.time - LastStateChange > 0.3f && Mathf.Abs(GetForwardSpeed()) < 1.5f;
@@ -350,6 +407,9 @@ public class CarController : MonoBehaviour
     private void FixedUpdate()
     {
         if (!driving || rb == null || rb.isKinematic) return;
+
+        // A wrecked car has no drive: it rolls to a stop on the handbrake.
+        if (Wrecked) { throttle = 0f; steerInput = 0f; handbrake = true; }
 
         float dt = Time.fixedDeltaTime;
         Vector3 fwd = transform.forward;

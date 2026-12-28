@@ -675,6 +675,115 @@ public static class ViceCityBuilder
         Debug.Log("[ViceCity] built " + TrafficColours.Length + " traffic car prefabs in " + TrafficPrefabFolder);
     }
 
+    // ---------------------------------------------------------------- yellow sedan traffic prefab (v0.0.2)
+    const string ImportedSedanPrefabPath = Root + "/Imported/AbduoBricks_CarPackFree/Prefabs/Car_Sedan_Yellow.prefab";
+    const string SedanTrafficPrefabPath = TrafficPrefabFolder + "/TrafficCar_Sedan.prefab";
+
+    static Transform FindDeepChild(Transform parent, string childName)
+    {
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            Transform c = parent.GetChild(i);
+            if (c.name == childName) return c;
+            Transform found = FindDeepChild(c, childName);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Builds the drivable traffic sedan from the imported yellow sedan. Same rigidbody, box collider,
+    /// CarController (Sedan class), TrafficAI and EnterableCar wiring as the other traffic prefabs.
+    /// The imported model is turned so its nose points +Z (Unity forward), and its four wheel meshes get
+    /// pivots at their own centres so the shared CarController steering and wheel spin work on it.
+    /// Menu: ViceCity/Build Yellow Sedan Traffic Prefab. Batch: ViceCityBuilder.BuildSedanPrefab
+    /// </summary>
+    [MenuItem("ViceCity/Build Yellow Sedan Traffic Prefab")]
+    public static void BuildSedanPrefab()
+    {
+        EnsureFolder(TrafficPrefabFolder);
+        GameObject imported = AssetDatabase.LoadAssetAtPath<GameObject>(ImportedSedanPrefabPath);
+        if (imported == null)
+        {
+            Debug.LogError("[ViceCity] sedan prefab: missing " + ImportedSedanPrefabPath);
+            return;
+        }
+
+        PhysicsMaterial slippery = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(Root + "/Settings/CarSlippery.physicMaterial");
+
+        var root = new GameObject("TrafficCar_Sedan");
+        var rb = root.AddComponent<Rigidbody>();
+        rb.mass = 1400f;
+        rb.linearDamping = 0.05f;
+        rb.angularDamping = 0.5f;
+        rb.useGravity = false;
+        rb.isKinematic = true;
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ | RigidbodyConstraints.FreezePositionY;
+        var box = root.AddComponent<BoxCollider>();
+        box.center = new Vector3(0f, 0.62f, 0f);
+        box.size = new Vector3(1.86f, 1.2f, 4.36f);
+        box.material = slippery;
+
+        var visual = new GameObject("Visual").transform;
+        visual.SetParent(root.transform, false);
+
+        // Imported model: 4.38 m long on X, front wheels (Wheel_FL / Wheel_FR) at +X. Rotate -90 deg about Y so the nose is +Z.
+        var modelGo = (GameObject)PrefabUtility.InstantiatePrefab(imported);
+        // Unpack so the wheel pivots can be added under the model and stay in the saved prefab.
+        PrefabUtility.UnpackPrefabInstance(modelGo, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        modelGo.name = "SedanModel";
+        modelGo.transform.SetParent(visual, false);
+        modelGo.transform.localPosition = Vector3.zero;
+        modelGo.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+        modelGo.transform.localScale = Vector3.one;
+
+        var front = new List<Transform>(2);
+        var rear = new List<Transform>(2);
+        foreach (string wheelName in new[] { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" })
+        {
+            Transform wheel = FindDeepChild(modelGo.transform, wheelName);
+            if (wheel == null) { Debug.LogWarning("[ViceCity] sedan prefab: wheel not found " + wheelName); continue; }
+            var mf = wheel.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) continue;
+            Vector3 centre = mf.sharedMesh.bounds.center;
+            Transform parent = wheel.parent;
+            var pivot = new GameObject(wheelName + "_Pivot").transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = centre;
+            pivot.localRotation = Quaternion.identity;
+            pivot.localScale = Vector3.one;
+            wheel.SetParent(pivot, false);
+            wheel.localPosition = -centre;
+            wheel.localRotation = Quaternion.identity;
+            wheel.localScale = Vector3.one;
+            if (wheelName == "Wheel_FL" || wheelName == "Wheel_FR") front.Add(pivot);
+            else rear.Add(pivot);
+        }
+
+        var car = root.AddComponent<CarController>();
+        car.rb = rb;
+        car.visual = visual;
+        car.frontWheels = front.ToArray();
+        car.rearWheels = rear.ToArray();
+        car.vehicleClass = VehicleClass.Sedan;
+
+        var ai = root.AddComponent<TrafficAI>();
+        ai.car = car;
+        ai.enabled = false;
+        var ec = root.AddComponent<EnterableCar>();
+        ec.car = car;
+        ec.ai = ai;
+        ec.hasDriver = true;
+
+        PrefabUtility.SaveAsPrefabAsset(root, SedanTrafficPrefabPath);
+        Object.DestroyImmediate(root);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log("[ViceCity] built sedan traffic prefab " + SedanTrafficPrefabPath + " (front wheels " + front.Count + ", rear wheels " + rear.Count + ")");
+    }
+
     // ---------------------------------------------------------------- imported city assets
     const string ImportedRoot = Root + "/Imported";
     const string StreetPropPrefabFolder = Root + "/Prefabs/StreetProps";
