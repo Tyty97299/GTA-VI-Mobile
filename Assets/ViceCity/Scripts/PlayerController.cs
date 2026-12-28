@@ -1,0 +1,227 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>Third-person character: walk, run, jump, enter the sports car or carjack any traffic car.</summary>
+public class PlayerController : MonoBehaviour
+{
+    public CarController car;
+    public Transform cameraTransform;
+    public ThirdPersonCamera followCam;
+    public Transform model;
+    public Transform torso, armL, armR, legL, legR;
+
+    public float walkSpeed = 4.2f;
+    public float runSpeed = 8.2f;
+    public float jumpSpeed = 6.8f;
+    public float gravity = -20f;
+    public float enterRange = 3.8f;
+
+    private CharacterController cc;
+    private float verticalVel;
+    private float phase;
+    private float animBlend;
+    private bool inCar;
+    private Vector3 facing = Vector3.forward;
+    private float aimKick;
+
+    // The car the player started with (the scene sports car); kept so it can always be re-entered.
+    private CarController ownedCar;
+    private CarController nearestCar;
+    private EnterableCar nearestEnterable;
+
+    /// <summary>Aim pose hook used by WeaponSystem: raise the arms and face the aim point.</summary>
+    [System.NonSerialized] public bool aimPose;
+    [System.NonSerialized] public Vector3 aimPosePoint;
+
+    public bool InCar => inCar;
+
+    /// <summary>The car within reach right now (owned car or any traffic car), or null.</summary>
+    public CarController NearestCar => nearestCar;
+
+    /// <summary>The enterable traffic car within reach, or null when the nearest car is the owned one.</summary>
+    public EnterableCar NearestEnterable => nearestEnterable;
+
+    /// <summary>True when the nearest car still has a driver that will leave if the player takes the wheel.</summary>
+    public bool NearDriverCar => nearestCar != null && nearestEnterable != null && nearestEnterable.HasDriver;
+
+    /// <summary>True when a car is close enough to enter or carjack (same rule as the E / ENTER key).</summary>
+    public bool CanEnterCar => nearestCar != null && Time.time - nearestCar.LastStateChange > 0.3f;
+
+    private void Awake()
+    {
+        cc = GetComponent<CharacterController>();
+        ownedCar = car;
+    }
+
+    private void FindNearestCar()
+    {
+        float best = enterRange;
+        CarController bestCar = null;
+        EnterableCar bestEc = null;
+
+        if (ownedCar != null && !ownedCar.DrivenByPlayer)
+        {
+            float d = Vector3.Distance(transform.position, ownedCar.transform.position);
+            if (d < best) { best = d; bestCar = ownedCar; bestEc = null; }
+        }
+
+        var all = EnterableCar.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            EnterableCar ec = all[i];
+            if (ec == null || ec.car == null || ec.car.DrivenByPlayer) continue;
+            float d = Vector3.Distance(transform.position, ec.transform.position);
+            if (d < best) { best = d; bestCar = ec.car; bestEc = ec; }
+        }
+
+        nearestCar = bestCar;
+        nearestEnterable = bestEc;
+    }
+
+    private void Update()
+    {
+        if (inCar)
+        {
+            nearestCar = null;
+            nearestEnterable = null;
+            return;
+        }
+
+        FindNearestCar();
+
+        var kb = Keyboard.current;
+        var pad = Gamepad.current;
+
+        Vector2 move = Vector2.zero;
+        if (kb != null)
+        {
+            if (kb.wKey.isPressed) move.y += 1f;
+            if (kb.sKey.isPressed) move.y -= 1f;
+            if (kb.dKey.isPressed) move.x += 1f;
+            if (kb.aKey.isPressed) move.x -= 1f;
+        }
+        if (pad != null)
+        {
+            Vector2 ls = pad.leftStick.ReadValue();
+            if (ls.sqrMagnitude > 0.04f) move += ls;
+        }
+        move += MobileTouchInput.Move;
+        move = Vector2.ClampMagnitude(move, 1f);
+
+        bool run = (kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) || (pad != null && pad.leftShoulder.isPressed) || MobileTouchInput.Run;
+        bool jump = (kb != null && kb.spaceKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame) || MobileTouchInput.ConsumeJump();
+
+        float camYaw = cameraTransform != null ? cameraTransform.eulerAngles.y : 0f;
+        Vector3 dir = Quaternion.Euler(0f, camYaw, 0f) * new Vector3(move.x, 0f, move.y);
+        float targetSpeed = move.magnitude * (run && !aimPose ? runSpeed : walkSpeed);
+        if (dir.sqrMagnitude > 0.0001f) facing = dir.normalized;
+        if (aimPose)
+        {
+            targetSpeed *= 0.65f;
+            Vector3 toAim = aimPosePoint - transform.position;
+            toAim.y = 0f;
+            if (toAim.sqrMagnitude > 0.01f) facing = toAim.normalized;
+        }
+        if (aimKick > 0f) aimKick = Mathf.MoveTowards(aimKick, 0f, 8f * Time.deltaTime);
+
+        if (cc.isGrounded)
+        {
+            verticalVel = -2f;
+            if (jump) verticalVel = jumpSpeed;
+        }
+        else
+        {
+            verticalVel += gravity * Time.deltaTime;
+        }
+
+        cc.Move((dir * targetSpeed + Vector3.up * verticalVel) * Time.deltaTime);
+
+        if (model != null && facing.sqrMagnitude > 0.001f)
+        {
+            // The character mesh faces Unity +Z.
+            model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.LookRotation(facing, Vector3.up), 12f * Time.deltaTime);
+        }
+
+        AnimateLimbs(move.magnitude, run);
+
+        bool interact = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract();
+        if (interact && CanEnterCar && nearestCar != null)
+        {
+            EnterCar(nearestCar);
+        }
+    }
+
+    private void AnimateLimbs(float movingAmount, bool running)
+    {
+        float target = movingAmount > 0.05f ? (running ? 1.7f : 1f) : 0f;
+        animBlend = Mathf.Lerp(animBlend, target, 8f * Time.deltaTime);
+        phase += Time.deltaTime * (6.5f + animBlend * 5f) * Mathf.Max(movingAmount, 0.001f);
+        float swing = Mathf.Sin(phase) * 34f * animBlend;
+        float air = cc.isGrounded ? 0f : 1f;
+        float tuck = Mathf.Sin(Time.time * 2f) * 1.5f;
+
+        if (legL != null) legL.localRotation = Quaternion.Euler(swing + air * 14f, 0f, 0f);
+        if (legR != null) legR.localRotation = Quaternion.Euler(-swing - air * 14f, 0f, 0f);
+        if (armL != null) armL.localRotation = Quaternion.Euler(-swing * 0.8f - air * 24f, 0f, 0f);
+        if (armR != null) armR.localRotation = Quaternion.Euler(swing * 0.8f - air * 24f, 0f, 0f);
+        if (aimPose)
+        {
+            float lift = 10f * aimKick;
+            if (armR != null) armR.localRotation = Quaternion.Euler(-80f - lift, 0f, 0f);
+            if (armL != null) armL.localRotation = Quaternion.Euler(-66f - lift * 0.6f, 24f, 26f);
+        }
+        if (torso != null) torso.localPosition = new Vector3(0f, 0.94f + Mathf.Abs(Mathf.Sin(phase)) * 0.025f * animBlend + tuck * 0.002f, 0f);
+    }
+
+    /// <summary>Small arm kick on a shot (called by WeaponSystem).</summary>
+    public void KickAim() { aimKick = 1f; }
+
+    /// <summary>Enters the current car (kept for existing callers).</summary>
+    public void EnterCar()
+    {
+        EnterCar(car);
+    }
+
+    /// <summary>Enters any car: the scene sports car or a traffic car (carjack).</summary>
+    public void EnterCar(CarController target)
+    {
+        if (target == null) return;
+        car = target;
+        inCar = true;
+        nearestCar = null;
+        nearestEnterable = null;
+        if (cc != null) cc.enabled = false;
+        if (model != null) model.gameObject.SetActive(false);
+
+        // Taking a traffic car: the AI driver stops and the driver leaves and flees.
+        EnterableCar ec = target.GetComponent<EnterableCar>();
+        if (ec != null) ec.OnPlayerEnter();
+
+        target.Enter(this);
+        if (followCam != null) followCam.SetTarget(target.transform, 8.8f, 1.9f);
+    }
+
+    public void ExitCar(Vector3 worldPos)
+    {
+        transform.position = worldPos;
+        if (cc != null) cc.enabled = true;
+        if (model != null) model.gameObject.SetActive(true);
+        inCar = false;
+        if (followCam != null) followCam.SetTarget(transform, 5.4f, 1.5f);
+    }
+
+    private void OnGUI()
+    {
+        if (inCar) return;
+        if (MobileTouchInput.Active) return;
+        if (nearestCar != null)
+        {
+            if (NearDriverCar) GUI.Label(new Rect(20, Screen.height - 46, 520, 26), "Press E / ENTER to jack the traffic car");
+            else GUI.Label(new Rect(20, Screen.height - 46, 420, 26), "Press E / ENTER to drive this car");
+        }
+        else
+        {
+            GUI.Label(new Rect(20, Screen.height - 46, 760, 26), "WASD move  |  Shift run  |  Space jump  |  Mouse look  |  E / ENTER enter or jack a car  |  F2 touch UI to shoot");
+        }
+    }
+}

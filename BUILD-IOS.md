@@ -1,0 +1,66 @@
+# Build for iPhone (iOS)
+
+GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under 4 GB (the project assets are about 50 MB).
+
+## What is done
+
+`Assets/ViceCity/Editor/iPhoneBuildSetup.cs` (menu `ViceCity > iOS > ...`) applies these settings. It writes absolute values only, so you can run it again and again:
+
+- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.1.0`, build number `1`.
+- iPhone only (the touch UI is laid out for iPhone landscape), device SDK (arm64), IL2CPP, linear colour space. Metal is the only graphics API: Unity 6000.7 has no OpenGL ES for iOS, and the script sets the iOS graphics API list to Metal (`m_APIs: 10000000i`). After an export Unity ticks "Auto Graphics API" for iOS again; the result is still Metal only.
+- Orientation: landscape left and right only. Full screen on.
+- App icon `Assets/ViceCity/Branding/AppIcon_1024.png` (pink/teal sunset, palm silhouette, RGB, no alpha) on every iPhone icon slot.
+- Launch screen: plain dark background plus `Assets/ViceCity/Branding/Splash_Dark.png`.
+- Quality level `Mobile`: vSync off, MSAA off, shadows Medium, shadow distance 30, 2 pixel lights. The desktop level `PC` and the active quality level are not changed.
+- URP asset `Assets/Settings/Mobile_RPAsset.asset` (mobile only): MSAA 1x, render scale 0.8, shadow distance 30, 1 cascade, 1024 px shadow map, soft shadows off, extra-light shadows off, light cookies off. HDR stays **on** because the scene uses Bloom with threshold 1.05 and the neon signs only glow when values above 1.0 survive; with HDR off the glow is lost. To try it, set `m_SupportsHDR` to `0` in that asset.
+- Default texture compression for iOS: ASTC.
+- XR/VR: the project has no XR plug-in package or XR loader. 360 stereo capture is off, ARKit is not required, and URP strips XR shader variants (`m_PrefilterXRKeywords`). The built-in `com.unity.modules.xr` engine module stays; removing it is not needed and can break packages.
+
+`Assets/ViceCity/Scripts/MobilePerformance.cs` sets `QualitySettings.vSyncCount = 0` and `Application.targetFrameRate = 60` before the scene loads. It runs on phones only; desktop and Editor play mode are not changed.
+
+## iOS Build Support module
+
+Installed. Unity 6000.7.1f1 keeps it at `C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Data\PlaybackEngines\iOSSupport`.
+Unity 6.7 moved `PlaybackEngines` under `Editor\Data`; the older path `Editor\PlaybackEngines\iOSSupport` does not exist.
+
+Unity 6000.7 raises the minimum iOS version to **16.0**. The script requests 15.0 and reads the value back; Unity builds with 16.0. iPhone 15 Pro and newer ship with iOS 17 or later.
+
+## Apply the settings (Windows)
+
+Menu: `ViceCity > iOS > Apply iPhone Player Settings`
+
+```bat
+"C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath "D:\Creations\GTA VI Mobile\GTA VI Mobile" -executeMethod iPhoneBuildSetup.ApplyIPhoneSettings -logFile "D:\Creations\GTA VI Mobile\GTA VI Mobile\Logs\ios-setup.log"
+```
+
+## Build the Xcode project (Windows)
+
+Menu: `ViceCity > iOS > Build Xcode Project (to Builds/iOS)`
+
+```bat
+"C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath "D:\Creations\GTA VI Mobile\GTA VI Mobile" -executeMethod iPhoneBuildSetup.BuildXcodeProject -logFile "D:\Creations\GTA VI Mobile\GTA VI Mobile\Logs\ios-build.log"
+```
+
+Output: `Builds\iOS\Unity-iPhone.xcodeproj`. The build uses the ViceCity scene only, with development build off and script debugging off.
+
+- If the iOS module is missing, the method logs a clear error and exits with code 1. It does not crash.
+- The method switches the active build target to iOS for the export, then restores the previous target (Standalone Windows). If the switch fails, it stops before building. If the editor was already on iOS before the export, switch back with `ViceCity > iOS > Restore Desktop Build Target (Standalone)` (batch: `-executeMethod iPhoneBuildSetup.RestoreDesktopBuildTarget`).
+
+## Make the .ipa (not possible on Windows)
+
+Unity on Windows only exports the Xcode project. The final compile, code signing and `.ipa` need macOS with Xcode.
+
+1. Copy the `Builds\iOS` folder to a Mac with Xcode 16 or newer. Or send it to a macOS cloud runner, for example a GitHub Actions `macos-15` runner.
+2. Open `Builds\iOS\Unity-iPhone.xcodeproj` in Xcode.
+3. Select the `Unity-iPhone` target > Signing & Capabilities > turn on "Automatically manage signing" > pick your Team. Keep the bundle id `com.tyty97299.gtavimobile`.
+4. Connect the iPhone (or pick "Any iOS Device (arm64)"), then Product > Archive.
+5. In the Organizer click "Distribute App", then pick Development (for your own phone), Ad Hoc or App Store Connect. Xcode exports the `.ipa`.
+
+On the Mac you can start the archive from the terminal:
+
+```sh
+cd Builds/iOS
+xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release -destination 'generic/platform=iOS' -archivePath build/Unity-iPhone.xcarchive archive
+```
+
+Then export the `.ipa` from the Organizer, or with `xcodebuild -exportArchive` and an `ExportOptions.plist` that holds your team id and method.

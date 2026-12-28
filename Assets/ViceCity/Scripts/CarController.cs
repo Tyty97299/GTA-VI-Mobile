@@ -1,0 +1,561 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>
+/// GTA-style car: enter/exit, throttle, brake, reverse, gears, speed-sensitive steering,
+/// tyre grip with handbrake drift, body pitch / roll and brake / reverse lights.
+/// The car is driven by Rigidbody velocity edits in FixedUpdate. No per-frame allocation.
+/// </summary>
+public class CarController : MonoBehaviour
+{
+    public PlayerController player;
+    public Rigidbody rb;
+    public Transform visual;
+    public Transform[] frontWheels;
+    public Transform[] rearWheels;
+
+    [Header("Car class")]
+    public VehicleClass vehicleClass = VehicleClass.Sports;
+
+    [Header("Legacy tuning (overwritten by the car class at Awake)")]
+    public float maxSpeed = 40f;
+    public float reverseSpeed = 11f;
+    public float accel = 8.2f;
+    public float reverseAccel = 5.8f;
+    public float brakeDecel = 24f;
+    public float steerRate = 100f;
+    public float maxSteer = 34f;
+    public float grip = 9.5f;
+    public float handbrakeGrip = 1.35f;
+    public float wheelRadius = 0.34f;
+
+    [Header("Steering feel")]
+    [Tooltip("Joystick / stick dead zone before the car starts to turn.")]
+    public float steerDeadzone = 0.08f;
+
+    [Header("Brake lights")]
+    public float brakeLightBoost = 3.5f;
+    public float reverseLightBoost = 2.2f;
+
+    private VehicleProfile profile;
+    private Transform body;
+    private Renderer tailRenderer;
+    private int tailIndex = -1;
+    private MaterialPropertyBlock tailBlock;
+    private Color tailBaseColor = Color.white;
+    private int tailMode = -1;
+
+    private bool driving;
+    private bool aiDriven;
+    private float aiThrottle;
+    private float aiSteer;
+    private bool aiHandbrake;
+    private float throttle;
+    private float steerInput;
+    private bool handbrake;
+    private bool prevHandbrake;
+
+    private float currentSteer;       // -1..1 smoothed steering input
+    private float wheelSpin;
+    private float yawRateNow;         // degrees per second
+    private int currentGear = 1;      // -1 reverse, 0..4 forward gears
+    private float shiftTimer;
+    private float prevForwardSpeed;
+    private float longAccelSmooth;
+    private float latAccelNow;
+    private bool brakingNow;
+    private bool reversingNow;
+
+    // Body movement (applied to the Body child so the wheels stay on the road).
+    private float bodyPitch;
+    private float bodyRoll;
+    private float bodyPitchVel;
+    private float bodyRollVel;
+
+    // Public values for HUD, audio and camera (read only).
+    public bool Driven => driving;
+    /// <summary>True only while the player is at the wheel (not the traffic AI).</summary>
+    public bool DrivenByPlayer => driving && !aiDriven;
+    /// <summary>True while the light traffic AI is driving this car.</summary>
+    public bool DrivenByAI => driving && aiDriven;
+    public float LastStateChange { get; private set; } = -10f;
+    public VehicleClass Class => vehicleClass;
+    public float SpeedKmh { get; private set; }
+    public float SpeedRatio { get; private set; }
+    public int CurrentGear => currentGear;
+    public bool IsDrifting { get; private set; }
+    public float EngineLoad { get; private set; }
+    public bool Braking => brakingNow;
+    public bool Reversing => reversingNow;
+
+    /// <summary>True when the driver may leave the car (nearly stopped and past the enter cooldown).</summary>
+    public bool CanExitCar => driving && !aiDriven && Time.time - LastStateChange > 0.3f && Mathf.Abs(GetForwardSpeed()) < 1.5f;
+
+    /// <summary>Sets the throttle (-1..1), steer (-1..1) and handbrake used while the traffic AI drives.</summary>
+    public void SetAIInputs(float newThrottle, float newSteer, bool newHandbrake)
+    {
+        aiThrottle = Mathf.Clamp(newThrottle, -1f, 1f);
+        aiSteer = Mathf.Clamp(newSteer, -1f, 1f);
+        aiHandbrake = newHandbrake;
+    }
+
+    private void Awake()
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+        }
+
+        body = visual != null ? visual.Find("Body") : null;
+        if (body == null) body = visual;
+        FindTailLight();
+
+        ApplyProfile(vehicleClass);
+
+        // Hook the chase camera add-on without touching the scene.
+        ThirdPersonCamera follow = player != null ? player.followCam : null;
+        if (follow == null) follow = FindAnyObjectByType<ThirdPersonCamera>();
+        if (follow != null && follow.GetComponent<DrivingCamera>() == null)
+            follow.gameObject.AddComponent<DrivingCamera>();
+    }
+
+    private void FindTailLight()
+    {
+        if (body == null) return;
+        tailRenderer = body.GetComponent<Renderer>();
+        if (tailRenderer == null) return;
+        Material[] mats = tailRenderer.sharedMaterials;
+        for (int i = 0; i < mats.Length; i++)
+        {
+            if (mats[i] != null && mats[i].name.IndexOf("Tail", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                tailIndex = i;
+                tailBlock = new MaterialPropertyBlock();
+                tailBaseColor = mats[i].HasProperty("_EmissionColor") ? mats[i].GetColor("_EmissionColor") : Color.red;
+                return;
+            }
+        }
+    }
+
+    /// <summary>Changes the car class at runtime (weight, power, grip, body movement).</summary>
+    public void SetVehicleClass(VehicleClass newClass)
+    {
+        vehicleClass = newClass;
+        ApplyProfile(newClass);
+    }
+
+    private void ApplyProfile(VehicleClass type)
+    {
+        profile = VehicleProfile.Get(type);
+        maxSpeed = profile.maxSpeed;
+        reverseSpeed = profile.reverseSpeed;
+        accel = profile.engineAccel;
+        reverseAccel = profile.reverseAccel;
+        brakeDecel = profile.brakeDecel;
+        steerRate = profile.yawRate;
+        maxSteer = profile.maxSteer;
+        grip = profile.gripRate;
+        handbrakeGrip = profile.handbrakeGripRate;
+        if (rb != null) rb.mass = profile.mass;
+    }
+
+    public void Enter(PlayerController newDriver)
+    {
+        player = newDriver;
+        aiDriven = false;
+        BeginDriving();
+    }
+
+    /// <summary>Hands the car to the light traffic AI. Same physics and handling as the player car.</summary>
+    public void StartAI()
+    {
+        player = null;
+        aiDriven = true;
+        aiThrottle = 0f;
+        aiSteer = 0f;
+        aiHandbrake = false;
+        BeginDriving();
+    }
+
+    /// <summary>Stops the traffic AI and parks the car where it is (kinematic).</summary>
+    public void StopAI()
+    {
+        if (driving) ClearDrivingState();
+        aiDriven = false;
+        aiThrottle = 0f;
+        aiSteer = 0f;
+        aiHandbrake = false;
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.isKinematic = true;
+        }
+    }
+
+    private void BeginDriving()
+    {
+        driving = true;
+        LastStateChange = Time.time;
+        prevHandbrake = false;
+        yawRateNow = 0f;
+        shiftTimer = 0f;
+        prevForwardSpeed = 0f;
+        longAccelSmooth = 0f;
+        latAccelNow = 0f;
+        brakingNow = false;
+        reversingNow = false;
+        currentGear = 1;
+        if (rb != null)
+        {
+            rb.isKinematic = false;
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+    }
+
+    private void ClearDrivingState()
+    {
+        driving = false;
+        LastStateChange = Time.time;
+        throttle = 0f;
+        steerInput = 0f;
+        currentSteer = 0f;
+        handbrake = false;
+        prevHandbrake = false;
+        yawRateNow = 0f;
+        brakingNow = false;
+        reversingNow = false;
+        IsDrifting = false;
+        EngineLoad = 0f;
+        bodyPitch = bodyRoll = 0f;
+        bodyPitchVel = bodyRollVel = 0f;
+        if (body != null) body.localRotation = Quaternion.identity;
+        SetTailMode(0);
+        SpeedKmh = 0f;
+        SpeedRatio = 0f;
+    }
+
+    private void Exit()
+    {
+        ClearDrivingState();
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.isKinematic = true;
+        }
+        Vector3 side = transform.position - transform.right * 1.9f + Vector3.up * 1.2f;
+        Vector3 ground = transform.position;
+        if (Physics.Raycast(side, Vector3.down, out RaycastHit hit, 8f, ~0, QueryTriggerInteraction.Ignore))
+            ground = hit.point;
+        ground += Vector3.up * 0.08f;
+        if (player != null) player.ExitCar(ground);
+    }
+
+    private void Update()
+    {
+        if (!driving) return;
+
+        if (aiDriven)
+        {
+            // Traffic AI: inputs come from TrafficAI, every other part of the car behaves the same.
+            throttle = aiThrottle;
+            steerInput = aiSteer;
+            handbrake = aiHandbrake;
+            UpdateTelemetry();
+            UpdateBody(dt: Time.deltaTime);
+            UpdateWheels();
+            UpdateTailLights();
+            return;
+        }
+
+        var kb = Keyboard.current;
+        var pad = Gamepad.current;
+        throttle = 0f;
+        steerInput = 0f;
+        handbrake = false;
+
+        if (kb != null)
+        {
+            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) throttle += 1f;
+            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) throttle -= 1f;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) steerInput += 1f;
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) steerInput -= 1f;
+            if (kb.spaceKey.isPressed) handbrake = true;
+
+            // Editor / desktop test keys: switch car class while driving.
+            if (kb.digit1Key.wasPressedThisFrame) SetVehicleClass(VehicleClass.Sedan);
+            if (kb.digit2Key.wasPressedThisFrame) SetVehicleClass(VehicleClass.Sports);
+            if (kb.digit3Key.wasPressedThisFrame) SetVehicleClass(VehicleClass.Heavy);
+        }
+        if (pad != null)
+        {
+            throttle += pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
+            steerInput += pad.leftStick.ReadValue().x;
+            if (pad.buttonSouth.isPressed) handbrake = true;
+        }
+        // On-screen touch pedals, handbrake and steering (all zero when the touch UI is hidden).
+        if (MobileTouchInput.Throttle > 0f) throttle += MobileTouchInput.Throttle;
+        if (MobileTouchInput.Brake > 0f) throttle -= MobileTouchInput.Brake;
+        steerInput += MobileTouchInput.Steer;
+        if (MobileTouchInput.Handbrake) handbrake = true;
+        throttle = Mathf.Clamp(throttle, -1f, 1f);
+        steerInput = Mathf.Clamp(steerInput, -1f, 1f);
+
+        bool exit = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract();
+        if (exit && CanExitCar) Exit();
+        if (!driving) return;
+
+        UpdateTelemetry();
+        UpdateBody(dt: Time.deltaTime);
+        UpdateWheels();
+        UpdateTailLights();
+    }
+
+    private void UpdateTelemetry()
+    {
+        if (rb == null) return;
+        Vector3 v = rb.linearVelocity;
+        float planarSpeed = Mathf.Sqrt(v.x * v.x + v.z * v.z);
+        SpeedKmh = planarSpeed * 3.6f;
+        SpeedRatio = Mathf.Clamp01(Mathf.Abs(GetForwardSpeed()) / Mathf.Max(maxSpeed, 0.01f));
+        EngineLoad = Mathf.Clamp01(Mathf.Abs(throttle));
+        IsDrifting = driving && planarSpeed > 4f && (handbrake || Mathf.Abs(GetLateralSpeed()) > 3f);
+    }
+
+    private float GetForwardSpeed()
+    {
+        if (rb == null) return 0f;
+        return Vector3.Dot(rb.linearVelocity, transform.forward);
+    }
+
+    private float GetLateralSpeed()
+    {
+        if (rb == null) return 0f;
+        return Vector3.Dot(rb.linearVelocity, transform.right);
+    }
+
+    private static float ApplyDeadzone(float value, float deadzone)
+    {
+        float a = Mathf.Abs(value);
+        if (a <= deadzone) return 0f;
+        return Mathf.Sign(value) * ((a - deadzone) / (1f - deadzone));
+    }
+
+    private void FixedUpdate()
+    {
+        if (!driving || rb == null || rb.isKinematic) return;
+
+        float dt = Time.fixedDeltaTime;
+        Vector3 fwd = transform.forward;
+        Vector3 right = transform.right;
+        Vector3 vel = rb.linearVelocity;
+        Vector3 planar = new Vector3(vel.x, 0f, vel.z);
+
+        float fSpeed = Vector3.Dot(planar, fwd);
+        float speedAbs = Mathf.Abs(fSpeed);
+        float speedRatio = Mathf.Clamp01(speedAbs / Mathf.Max(maxSpeed, 0.01f));
+        int dir = fSpeed >= 0f ? 1 : -1;
+
+        // ---- Steering input: small dead zone, responsive, quick self-centre.
+        float steerTarget = ApplyDeadzone(steerInput, steerDeadzone);
+        float turnToward = Mathf.Abs(steerTarget) < Mathf.Abs(currentSteer) ? profile.steerReturn : profile.steerResponse;
+        currentSteer = Mathf.MoveTowards(currentSteer, steerTarget, turnToward * dt);
+
+        // ---- Gearbox: pick gear from speed, brief torque cut on upshift.
+        int newGear = -1;
+        if (fSpeed >= -0.3f)
+        {
+            newGear = profile.gearEnds.Length - 1;
+            for (int i = 0; i < profile.gearEnds.Length; i++)
+            {
+                if (speedRatio <= profile.gearEnds[i]) { newGear = i; break; }
+            }
+        }
+        if (newGear != currentGear)
+        {
+            if (newGear > currentGear && currentGear >= 0) shiftTimer = profile.shiftTime;
+            currentGear = newGear;
+        }
+        if (shiftTimer > 0f) shiftTimer -= dt;
+
+        // ---- Engine, brake and reverse.
+        brakingNow = false;
+        reversingNow = false;
+        float driveAccel = 0f;
+
+        if (throttle > 0.02f)
+        {
+            if (fSpeed < -0.8f)
+            {
+                driveAccel = brakeDecel * throttle;   // gas while rolling back: brake first
+                brakingNow = true;
+            }
+            else if (fSpeed < maxSpeed)
+            {
+                int g = Mathf.Max(0, currentGear);
+                float prevEnd = g == 0 ? 0f : profile.gearEnds[g - 1];
+                float frac = Mathf.Clamp01((speedRatio - prevEnd) / Mathf.Max(profile.gearEnds[g] - prevEnd, 0.001f));
+                float torque = profile.gearTorque[g] * (1f - 0.55f * frac);
+                float cut = shiftTimer > 0f ? profile.shiftCut : 1f;
+                float topFade = 1f - 0.75f * speedRatio * speedRatio * speedRatio * speedRatio;
+                driveAccel = profile.engineAccel * torque * cut * topFade * throttle;
+                EngineLoad = throttle;
+            }
+        }
+        else if (throttle < -0.02f)
+        {
+            float amount = -throttle;
+            if (fSpeed > 0.8f)
+            {
+                driveAccel = -brakeDecel * amount;    // brake
+                brakingNow = true;
+            }
+            else if (fSpeed > -reverseSpeed)
+            {
+                driveAccel = -profile.reverseAccel * amount;
+                reversingNow = true;
+            }
+        }
+        else
+        {
+            EngineLoad = 0f;
+        }
+
+        planar += fwd * driveAccel * dt;
+
+        // Do not let braking overshoot through zero into the other direction.
+        float fAfterDrive = Vector3.Dot(planar, fwd);
+        if (brakingNow)
+        {
+            if (fSpeed > 0f && fAfterDrive < 0f) planar -= fwd * fAfterDrive;
+            else if (fSpeed < 0f && fAfterDrive > 0f) planar -= fwd * fAfterDrive;
+        }
+
+        // ---- Handbrake: slows the car and starts a drift; a small tail kick on entry.
+        bool handbrakeDown = handbrake;
+        if (handbrakeDown && !prevHandbrake && speedAbs > 6f && Mathf.Abs(currentSteer) > 0.15f)
+            yawRateNow += Mathf.Sign(currentSteer) * profile.tailKick * dir;
+        prevHandbrake = handbrakeDown;
+
+        if (handbrakeDown)
+        {
+            float fNow = Vector3.Dot(planar, fwd);
+            float fSlow = Mathf.MoveTowards(fNow, 0f, profile.handbrakeDecel * dt);
+            planar += fwd * (fSlow - fNow);
+        }
+        else if (Mathf.Abs(throttle) < 0.05f)
+        {
+            // Coasting: rolling resistance and engine braking.
+            planar *= Mathf.Exp(-profile.rollingDrag * dt);
+            planar = Vector3.MoveTowards(planar, Vector3.zero, profile.coastDecel * dt);
+        }
+
+        // ---- Tyre grip: remove sideways speed, capped by what the tyres can hold.
+        // The cap lets the car slide a little in fast corners and a lot on the handbrake.
+        float lateralSpeed = Vector3.Dot(planar, right);
+        float latAccel;
+        if (handbrakeDown)
+            latAccel = Mathf.Clamp(-lateralSpeed * profile.handbrakeGripRate, -profile.handbrakeMaxGrip, profile.handbrakeMaxGrip);
+        else
+        {
+            float gripCap = profile.maxGripAccel * (1f - 0.3f * speedRatio);
+            latAccel = Mathf.Clamp(-lateralSpeed * profile.gripRate, -gripCap, gripCap);
+        }
+        planar += right * latAccel * dt;
+
+        // A slide scrubs a little speed.
+        if (Mathf.Abs(lateralSpeed) > 1f)
+            planar -= planar * Mathf.Min(0.06f * Mathf.Abs(lateralSpeed) * dt, 0.25f);
+
+        // ---- Speed clamp (top speed forward, reverse limit).
+        float newF = Vector3.Dot(planar, fwd);
+        if (newF > maxSpeed) planar -= fwd * (newF - maxSpeed);
+        if (newF < -reverseSpeed) planar -= fwd * (newF + reverseSpeed);
+
+        rb.linearVelocity = new Vector3(planar.x, vel.y, planar.z);
+
+        // ---- Steering: less turn at high speed, more swing while drifting.
+        float finalF = Vector3.Dot(planar, fwd);
+        float finalAbs = Mathf.Abs(finalF);
+        float finalRatio = Mathf.Clamp01(finalAbs / Mathf.Max(maxSpeed, 0.01f));
+        float turnDir = finalF >= 0f ? 1f : -1f;
+
+        float speedForTurn = Mathf.Clamp01(finalAbs / 2.2f);
+        float highSpeedFactor = Mathf.Lerp(1f, profile.highSpeedSteer, Mathf.Pow(finalRatio, 0.8f));
+        float steerScale = handbrakeDown ? 1f + profile.driftYawBoost : 1f;
+        float targetYawRate = currentSteer * profile.yawRate * speedForTurn * highSpeedFactor * turnDir * steerScale;
+        yawRateNow = Mathf.Lerp(yawRateNow, targetYawRate, 1f - Mathf.Exp(-profile.yawResponse * dt));
+        if (Mathf.Abs(yawRateNow) > 0.001f)
+            rb.MoveRotation(rb.rotation * Quaternion.Euler(0f, yawRateNow * dt, 0f));
+
+        // ---- Body movement targets: dip on brake, squat on gas, lean in turns.
+        float longAccel = Mathf.Clamp((finalF - prevForwardSpeed) / Mathf.Max(dt, 0.0001f), -20f, 20f);
+        prevForwardSpeed = finalF;
+        longAccelSmooth = Mathf.Lerp(longAccelSmooth, longAccel, 1f - Mathf.Exp(-12f * dt));
+        latAccelNow = latAccel;
+
+        // ---- Wheel spin.
+        wheelSpin += (finalF / Mathf.Max(wheelRadius, 0.05f)) * Mathf.Rad2Deg * dt;
+        if (wheelSpin > 360f) wheelSpin -= 360f;
+        else if (wheelSpin < -360f) wheelSpin += 360f;
+    }
+
+    private void UpdateBody(float dt)
+    {
+        if (body == null) return;
+        float pitchTarget = Mathf.Clamp(-longAccelSmooth * profile.pitchPerAccel, -profile.maxPitch, profile.maxPitch);
+        float rollTarget = Mathf.Clamp(latAccelNow * profile.rollPerAccel, -profile.maxRoll, profile.maxRoll);
+        bodyPitch = Mathf.SmoothDamp(bodyPitch, pitchTarget, ref bodyPitchVel, 0.11f, 18f, dt);
+        bodyRoll = Mathf.SmoothDamp(bodyRoll, rollTarget, ref bodyRollVel, 0.13f, 18f, dt);
+        // Positive X pitch = nose down. Positive Z roll = lean left (outward in a right turn).
+        body.localRotation = Quaternion.Euler(bodyPitch, 0f, bodyRoll);
+    }
+
+    private void UpdateTailLights()
+    {
+        int mode = brakingNow ? 1 : (reversingNow ? 2 : 0);
+        SetTailMode(mode);
+    }
+
+    private void SetTailMode(int mode)
+    {
+        if (tailIndex < 0 || tailRenderer == null || tailBlock == null) return;
+        if (mode == tailMode) return;
+        tailMode = mode;
+        Color c;
+        if (mode == 1) c = tailBaseColor * brakeLightBoost;
+        else if (mode == 2) c = new Color(1f, 0.92f, 0.85f, 1f) * reverseLightBoost;
+        else c = tailBaseColor;
+        c.a = 1f;
+        tailBlock.SetColor("_EmissionColor", c);
+        tailRenderer.SetPropertyBlock(tailBlock, tailIndex);
+    }
+
+    private void UpdateWheels()
+    {
+        float speedRatio = SpeedRatio;
+        float visualSteer = currentSteer * maxSteer * Mathf.Lerp(1f, 0.55f, speedRatio);
+        if (frontWheels != null)
+        {
+            for (int i = 0; i < frontWheels.Length; i++)
+            {
+                if (frontWheels[i] != null)
+                    frontWheels[i].localRotation = Quaternion.Euler(0f, visualSteer, 0f) * Quaternion.Euler(wheelSpin, 0f, 0f);
+            }
+        }
+        if (rearWheels != null)
+        {
+            for (int i = 0; i < rearWheels.Length; i++)
+            {
+                if (rearWheels[i] != null)
+                    rearWheels[i].localRotation = Quaternion.Euler(wheelSpin, 0f, 0f);
+            }
+        }
+    }
+}
