@@ -98,7 +98,7 @@ public class PoliceSpawner : MonoBehaviour
         player = FindAnyObjectByType<PlayerController>();
         if (player == null) { enabled = false; return; }
         cam = Camera.main;
-        route = TrafficRoads.BuildBoulevardLoop();
+        route = TrafficRoads.BuildCityLoop();
         BuildPool();
         BuildOfficers();
     }

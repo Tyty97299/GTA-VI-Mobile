@@ -156,6 +156,9 @@ MonoBehaviour:
   steerDeadzone: 0.08
   brakeLightBoost: 3.5
   reverseLightBoost: 2.2
+  maxHealth: 100
+  health: 100
+  stolen: 0
 --- !u!114 &8566036855535661722
 MonoBehaviour:
   m_ObjectHideFlags: 0

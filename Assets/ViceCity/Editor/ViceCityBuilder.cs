@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 /// meshes, golden-hour lighting, post-processing, gameplay objects and scene.
 /// Run from menu ViceCity/Build Vice City Scene or via -executeMethod ViceCityBuilder.BuildAll.
 /// </summary>
-public static class ViceCityBuilder
+public static partial class ViceCityBuilder
 {
     const string Root = "Assets/ViceCity";
     const string TexRoot = Root + "/Textures";
@@ -83,11 +83,14 @@ public static class ViceCityBuilder
         Debug.Log("[ViceCity] BuildAll start");
         EnsureAllFolders();
         AssetDatabase.Refresh();
+        BuildProceduralTextures();
         BuildTextureImporters();
         BuildMaterials();
+        BuildMapMaterials();
         BuildMeshes();
         BuildTrafficPrefabs();
         BuildStreetPropPrefabs();
+        BuildSignalPrefab();
         BuildScene();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -1194,6 +1197,9 @@ public static class ViceCityBuilder
 
         // ---- imported assets: Bricktown props, LP palms, Building01Blue skyline, UNS sea surface
         BuildImportedCity(envRoot);
+
+        // ---- v0.0.2 bigger map: ring road, Downtown, Docks, Suburbs, landmarks, hills and water edges
+        BuildMapV3(envRoot);
 
         // ---- camera
         var camGo = new GameObject("Main Camera");

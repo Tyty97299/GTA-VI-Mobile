@@ -60,7 +60,7 @@ public class CarSpawner : MonoBehaviour
         if (player == null) { enabled = false; return; }
         cam = Camera.main;
         playerOwnedCar = player.car;
-        route = TrafficRoads.BuildBoulevardLoop();
+        route = TrafficRoads.BuildCityLoop();
         BuildDrivers();
         BuildPool();
     }

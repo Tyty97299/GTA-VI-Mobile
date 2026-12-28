@@ -15,64 +15,61 @@ public class TrafficRoute
 }
 
 /// <summary>
-/// Road network of the Vice City strip as lane-centre loops. Built once at startup from the
-/// measured road mesh: boulevard asphalt x -9.5..9.5 (centre line x 0.2), z -420..560;
-/// side street asphalt x -152..-9.5, z 27..38 (centre line z 32.4).
+/// Road network of Vice City as one closed ring. The ring uses the old hotel-strip boulevard
+/// (asphalt x -9.5..9.5, z -420..560) as its east leg and adds three new legs around the city:
+/// north avenue through Downtown (z 626), west quay road through the Docks (x -262) and south
+/// road through the Suburbs (z -486), joined by four radius-22 corners at x -1.525 / -262.
+/// Lane centres sit 3.375 m right of the driving centre line (right-hand traffic).
 /// </summary>
 public static class TrafficRoads
 {
     public const float RoadY = 0.03f;
+    public const float XE = -1.525f, XW = -262f, ZN = 626f, ZS = -486f, CornerR = 22f, LaneHalf = 3.375f;
 
-    private const float BoulevardLimit = 12.5f;   // ~45 km/h
-    private const float SideStreetLimit = 9.5f;
-    private const float JunctionLimit = 6.5f;
-    private const float UTurnLimit = 5.0f;
+    private const float CityLimit = 12.5f;     // ~45 km/h
+    private const float SuburbLimit = 11f;
+    private const float CornerLimit = 9.5f;
 
-    // Crossing box where the side street meets the boulevard.
-    private const float ZoneMinX = -11.5f, ZoneMaxX = 3.8f, ZoneMinZ = 25.5f, ZoneMaxZ = 44.5f;
+    // Every junction box of the city: the old side-street crossing plus the six signalised junctions
+    // and the two residential cross-street crossings.
+    private const int BoxCount = 9;
+    private static readonly float[] BoxX0 = { -12.5f, -139f, -278f, -278f, -278f, -174f, -84f, -174f, -84f };
+    private static readonly float[] BoxX1 = { 4.2f, -109f, -246f, -246f, -246f, -146f, -56f, -146f, -56f };
+    private static readonly float[] BoxZ0 = { 25f, 611f, 104f, 284f, -136f, -502f, -502f, -553f, -553f };
+    private static readonly float[] BoxZ1 = { 45f, 641f, 136f, 316f, -104f, -470f, -470f, -530f, -530f };
 
-    /// <summary>True inside (and just around) the junction box. Cars do not spawn here.</summary>
+    /// <summary>True inside (and just around) a junction box. Cars do not spawn here.</summary>
     public static bool IsInJunction(Vector3 p)
     {
-        return p.x > -12.5f && p.x < 4.2f && p.z > 25.0f && p.z < 45.0f;
+        for (int i = 0; i < BoxCount; i++)
+            if (p.x > BoxX0[i] && p.x < BoxX1[i] && p.z > BoxZ0[i] && p.z < BoxZ1[i]) return true;
+        return false;
     }
 
-    /// <summary>
-    /// One closed loop over the whole strip, right-hand traffic:
-    /// north on the boulevard inner lane (x 1.85, z 50..260) -> U-turn far north -> south on the outer
-    /// lane (x -4.9) through the junction down to z -240 -> U-turn far south -> north again and left into
-    /// the side street (lane z 35.0) -> U-turn before the backdrop wall at x -78.3 -> back east (lane
-    /// z 29.8) -> left turn onto the northbound lane and north again. The loop starts north of the
-    /// junction, so the crossing passes never wrap around the array ends.
-    /// </summary>
-    public static TrafficRoute BuildBoulevardLoop()
+    /// <summary>Closed ring road loop: north up the beach boulevard, west across Downtown, south down the quays, east through the Suburbs.</summary>
+    public static TrafficRoute BuildCityLoop()
     {
-        var pts = new List<Vector3>(720);
-        var lim = new List<float>(720);
+        var pts = new List<Vector3>(1400);
+        var lim = new List<float>(1400);
 
-        // 1. Northbound, x = 1.85, z 50 -> 260
-        AddLine(pts, lim, 1.85f, 50f, 1.85f, 260f, BoulevardLimit);
-        // 2. U-turn at the north end: centre (-1.525, 260), r 3.375, 0 -> 180 deg
-        AddArc(pts, lim, -1.525f, 260f, 3.375f, 0f, 180f, UTurnLimit);
-        // 3. Southbound, x = -4.9, z 260 -> -240 (straight through the junction)
-        AddLine(pts, lim, -4.9f, 260f, -4.9f, -240f, BoulevardLimit);
-        // 4. U-turn at the south end: centre (-1.525, -240), r 3.375, 180 -> 360 deg
-        AddArc(pts, lim, -1.525f, -240f, 3.375f, 180f, 360f, UTurnLimit);
-        // 5. Northbound, x = 1.85, z -240 -> 30
-        AddLine(pts, lim, 1.85f, -240f, 1.85f, 30f, BoulevardLimit);
-        // 6. Left turn into the side street: centre (-3.15, 30), r 5.0, 0 -> 90 deg (ends at (-3.15, 35.0))
-        AddArc(pts, lim, -3.15f, 30f, 5.0f, 0f, 90f, JunctionLimit);
-        // The side street is clear from x -9.5 to about x -85; the City Backdrop wall closes it at x -88.
-        // 7. Side street westbound, z = 35.0, x -3.15 -> -78.3
-        AddLine(pts, lim, -3.15f, 35f, -78.3f, 35f, SideStreetLimit);
-        // 8. U-turn before the wall: centre (-78.3, 32.4), r 2.6, 90 -> 270 deg (swings to x -80.9)
-        AddArc(pts, lim, -78.3f, 32.4f, 2.6f, 90f, 270f, UTurnLimit);
-        // 9. Side street eastbound, z = 29.8, x -78.3 -> -3.65
-        AddLine(pts, lim, -78.3f, 29.8f, -3.65f, 29.8f, SideStreetLimit);
-        // 10. Left turn onto the northbound lane: centre (-3.65, 35.3), r 5.5, -90 -> 0 deg
-        AddArc(pts, lim, -3.65f, 35.3f, 5.5f, -90f, 0f, JunctionLimit);
-        // 11. Northbound, x = 1.85, z 35.3 -> 50 (closes the loop)
-        AddLine(pts, lim, 1.85f, 35.3f, 1.85f, 50f, JunctionLimit);
+        // 1. East leg (old boulevard) northbound x = XE + LaneHalf = 1.85, z -400 -> ZN - R (604)
+        AddLine(pts, lim, XE + LaneHalf, -400f, XE + LaneHalf, ZN - CornerR, CityLimit);
+        // 2. NE corner: centre (XE - R, ZN - R), r = R + LaneHalf, 0 -> 90 deg
+        AddArc(pts, lim, XE - CornerR, ZN - CornerR, CornerR + LaneHalf, 0f, 90f, CornerLimit);
+        // 3. North avenue (Downtown) westbound z = ZN + LaneHalf, x XE - R -> XW + R
+        AddLine(pts, lim, XE - CornerR, ZN + LaneHalf, XW + CornerR, ZN + LaneHalf, CityLimit);
+        // 4. NW corner: centre (XW + R, ZN - R), 90 -> 180 deg
+        AddArc(pts, lim, XW + CornerR, ZN - CornerR, CornerR + LaneHalf, 90f, 180f, CornerLimit);
+        // 5. West leg (Docks quay road) southbound x = XW - LaneHalf, z ZN - R -> ZS + R
+        AddLine(pts, lim, XW - LaneHalf, ZN - CornerR, XW - LaneHalf, ZS + CornerR, CityLimit);
+        // 6. SW corner: centre (XW + R, ZS + R), 180 -> 270 deg
+        AddArc(pts, lim, XW + CornerR, ZS + CornerR, CornerR + LaneHalf, 180f, 270f, CornerLimit);
+        // 7. South road (Suburbs) eastbound z = ZS - LaneHalf, x XW + R -> XE - R
+        AddLine(pts, lim, XW + CornerR, ZS - LaneHalf, XE - CornerR, ZS - LaneHalf, SuburbLimit);
+        // 8. SE corner: centre (XE - R, ZS + R), 270 -> 360 deg
+        AddArc(pts, lim, XE - CornerR, ZS + CornerR, CornerR + LaneHalf, 270f, 360f, CornerLimit);
+        // 9. East leg z ZS + R (-464) -> -400, closes the loop
+        AddLine(pts, lim, XE + LaneHalf, ZS + CornerR, XE + LaneHalf, -400f, CityLimit);
 
         int n = pts.Count;
         var route = new TrafficRoute();
@@ -119,20 +116,17 @@ public static class TrafficRoads
             }
         }
 
-        // Crossing-box passes (runs of points inside the junction box).
-        var zs = new List<int>(2);
-        var ze = new List<int>(2);
-        for (int i = 0; i < n; i++)
-        {
-            Vector3 p = route.points[i];
-            bool inside = p.x > ZoneMinX && p.x < ZoneMaxX && p.z > ZoneMinZ && p.z < ZoneMaxZ;
-            if (!inside) continue;
-            if (zs.Count > 0 && ze[ze.Count - 1] == i - 1) ze[ze.Count - 1] = i;
-            else { zs.Add(i); ze.Add(i); }
-        }
-        route.zoneStart = zs.ToArray();
-        route.zoneEnd = ze.ToArray();
+        // No junction-lock runs: ring traffic runs straight through its junctions and obeys the
+        // signal phases instead (see TrafficSignals.StopAhead in TrafficAI.Update).
+        route.zoneStart = new int[0];
+        route.zoneEnd = new int[0];
         return route;
+    }
+
+    /// <summary>Old name kept for scripts from v0.0.1. Returns the city ring loop.</summary>
+    public static TrafficRoute BuildBoulevardLoop()
+    {
+        return BuildCityLoop();
     }
 
     private static void AddLine(List<Vector3> pts, List<float> lim, float x0, float z0, float x1, float z1, float speed)
@@ -303,49 +297,17 @@ public class TrafficAI : MonoBehaviour
         // ---- Speed target: lane limit (already smoothed for corners).
         float targetSpeed = route.limit[seg];
 
-        // ---- Crossing rule: one car at a time inside the junction box; wait at the stop line.
-        int runs = route.zoneStart.Length;
-        if (runs > 0 && zoneRun >= 0 && zoneRun < runs)
+        // ---- Red and amber lights: brake for the stop line and wait behind it. The ring carries
+        // traffic straight through its junctions, so the shared junction lock is no longer needed.
+        float signalDist;
+        if (TrafficSignals.StopAhead(tr.position, fwd, speed, out signalDist))
         {
-            if (junctionOwner != null && !junctionOwner.active) junctionOwner = null;
-            int zs = route.zoneStart[zoneRun];
-            int ze = route.zoneEnd[zoneRun];
-            if (InRun(seg, zoneRun))
-            {
-                if (junctionOwner == null || junctionOwner == this || Time.time - junctionOwnerTime > JunctionLockTimeout)
-                {
-                    junctionOwner = this;
-                }
-                if (junctionOwner == this) junctionOwnerTime = Time.time;
-                if (seg == ze || seg == Next(ze) || seg == Next(Next(ze)))
-                {
-                    if (junctionOwner == this) junctionOwner = null;
-                    zoneRun = zoneRun + 1 < runs ? zoneRun + 1 : 0;
-                }
-            }
+            float toStop = signalDist - 1.0f;
+            if (toStop <= 0.3f) targetSpeed = 0f;
             else
             {
-                float ahead = route.cum[zs] - route.cum[seg];
-                if (ahead < 0f) ahead += route.total;
-                if (ahead <= JunctionApproach)
-                {
-                    if (junctionOwner == null || junctionOwner == this || Time.time - junctionOwnerTime > JunctionLockTimeout)
-                    {
-                        junctionOwner = this;
-                        junctionOwnerTime = Time.time;
-                    }
-                    else
-                    {
-                        // Wait before the box.
-                        float toStop = ahead - 1.6f;
-                        if (toStop <= 0.25f) targetSpeed = 0f;
-                        else
-                        {
-                            float cap = Mathf.Sqrt(2f * BrakeDecel * toStop);
-                            if (cap < targetSpeed) targetSpeed = cap;
-                        }
-                    }
-                }
+                float cap = Mathf.Sqrt(2f * BrakeDecel * toStop);
+                if (cap < targetSpeed) targetSpeed = cap;
             }
         }
 

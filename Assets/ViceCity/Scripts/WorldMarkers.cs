@@ -41,6 +41,15 @@ public class WorldMarkers : MonoBehaviour
     private static readonly Vector3 ChopPos = new Vector3(6.0f, 0f, -40f);
     private static readonly Vector3 GaragePos = new Vector3(6.2f, 0f, -116f);
 
+    // District markers give a reason to drive the full loop: Downtown (clinic, ATM), Docks (chop
+    // shop, garage), Suburbs (store, stadium ATM). The beach strip keeps its five markers above.
+    private static readonly Vector3 DowntownClinicPos = new Vector3(-112.6f, 0.18f, 650f);
+    private static readonly Vector3 DowntownAtmPos = new Vector3(-102f, 0.18f, 637.4f);
+    private static readonly Vector3 DocksChopPos = new Vector3(-292f, 0.03f, 138f);
+    private static readonly Vector3 DocksGaragePos = new Vector3(-292f, 0.03f, 246f);
+    private static readonly Vector3 SuburbStorePos = new Vector3(-130f, 0.18f, -474.6f);
+    private static readonly Vector3 StadiumAtmPos = new Vector3(-204f, 0.2f, -508f);
+
     public const float AtmCooldown = 25f;
     public const float StoreCooldown = 30f;
     public const float StableTimeNeeded = 0.9f;
@@ -84,6 +93,15 @@ public class WorldMarkers : MonoBehaviour
             Make(MarkerKind.Clinic, ClinicPos, 2.4f, "CLINIC  [E] HEAL $50", new Color(0.35f, 0.95f, 0.55f)),
             Make(MarkerKind.ChopShop, ChopPos, 4.6f, "CHOP SHOP  sell stolen car $250", new Color(0.78f, 0.45f, 1f)),
             Make(MarkerKind.Garage, GaragePos, 4.6f, "GARAGE  respray $150 / repair $80", new Color(0.30f, 0.85f, 1f)),
+            // Downtown
+            Make(MarkerKind.Clinic, DowntownClinicPos, 2.4f, "CLINIC  [E] HEAL $50", new Color(0.35f, 0.95f, 0.55f)),
+            Make(MarkerKind.Atm, DowntownAtmPos, 2.6f, "ATM  [E] ROB $120", new Color(1f, 0.80f, 0.25f)),
+            // Docks
+            Make(MarkerKind.ChopShop, DocksChopPos, 4.8f, "CHOP SHOP  sell stolen car $250", new Color(0.78f, 0.45f, 1f)),
+            Make(MarkerKind.Garage, DocksGaragePos, 4.8f, "GARAGE  respray $150 / repair $80", new Color(0.30f, 0.85f, 1f)),
+            // Suburbs
+            Make(MarkerKind.Store, SuburbStorePos, 2.6f, "STORE  [E] ROB $160", new Color(1f, 0.50f, 0.20f)),
+            Make(MarkerKind.Atm, StadiumAtmPos, 2.6f, "ATM  [E] ROB $120", new Color(1f, 0.80f, 0.25f)),
         };
     }
 
