@@ -31,11 +31,8 @@ public static class ShootingBootstrap
             go.AddComponent<WeaponSystem>();
         }
 
-        if (Object.FindAnyObjectByType<SimpleHUD>() == null)
-        {
-            var hudGo = new GameObject("Shooting HUD");
-            hudGo.AddComponent<SimpleHUD>();
-        }
+        // v0.3.1: the reference-style GameHUD now shows weapon, ammo and cash, so the old Shooting HUD is not created.
+        // (SimpleHUD stays in the project for reference but is no longer spawned.)
 
         SpawnDummies(player.transform.position);
     }

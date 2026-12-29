@@ -96,6 +96,13 @@ public class MoneySystem : MonoBehaviour
         LastChangeAmount = delta;
         LastChangeTime = Time.time;
         LastChangeText = (delta >= 0 ? "+$" : "-$") + Mathf.Abs(delta) + (string.IsNullOrEmpty(reason) ? "" : "  " + reason);
+        // Pooled floating popup over the player / car (no new objects in play).
+        PlayerController p = FindAnyObjectByType<PlayerController>();
+        if (p != null && GameFlow.Playing)
+        {
+            Vector3 at = p.InCar && p.car != null ? p.car.transform.position : p.transform.position;
+            WorldFxPool.MoneyPopup(at, (delta >= 0 ? "+$" : "-$") + Mathf.Abs(delta), delta < 0);
+        }
     }
 
     /// <summary>Clears the saved balance and the session counters (test helper).</summary>

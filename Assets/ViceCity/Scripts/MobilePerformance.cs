@@ -16,5 +16,8 @@ public static class MobilePerformance
 
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = TargetFrameRate;
+        // Dynamic resolution is driven by PerfDirector (frame time). Start at full hardware scale;
+        // GameSettings.Apply sets the base render scale and the 30 fps high-fidelity target.
+        ScalableBufferManager.ResizeBuffers(1f, 1f);
     }
 }

@@ -100,6 +100,13 @@ public class MissionSystem : MonoBehaviour
     private float targetRadius = 4f;
 
     public static string MissionName(int i) { return Defs[i].name; }
+    /// <summary>World point shown as the mission pin on the map (first objective, or the mission board for the repo run).</summary>
+    public static Vector3 MissionPinPosition(int i)
+    {
+        if (i < 0 || i >= Count) return BoardPos;
+        Vector3[] pts = Defs[i].points;
+        return pts != null && pts.Length > 0 ? pts[0] : BoardPos;
+    }
     public static string MissionBrief(int i) { return Defs[i].brief; }
     public int MissionReward(int i) { return done[i] ? Mathf.RoundToInt(Defs[i].reward * 0.25f) : Defs[i].reward; }
     public bool IsDone(int i) { return i >= 0 && i < Count && done[i]; }

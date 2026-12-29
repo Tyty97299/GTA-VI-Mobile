@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -16,7 +17,7 @@ public class MenuSystem : MonoBehaviour
 {
     public static MenuSystem Instance { get; private set; }
 
-    public enum View { None, Start, Pause, Settings, Phone }
+    public enum View { None, Start, Pause, Settings, Phone, Map, About }
 
     private static readonly Color Ice = new Color(0.62f, 0.90f, 1f, 1f);
     private static readonly Color Pink = new Color(1f, 0.42f, 0.72f, 1f);
@@ -58,6 +59,17 @@ public class MenuSystem : MonoBehaviour
     private RectTransform pauseRoot;
     private RectTransform phoneRoot;
     private RectTransform settingsRoot;
+    private RectTransform mapRoot;
+    private RectTransform aboutRoot;
+    private RectTransform mapTapRect;
+    private readonly List<UiButton> mapButtons = new List<UiButton>();
+    private readonly List<UiButton> aboutButtons = new List<UiButton>();
+    private RectTransform[] mapMissionPins;
+    private Text[] mapMissionNames;
+    private RectTransform mapPlayerArrow;
+    private Text playerCardName, playerCardRank, playerCardCash, playerCardClock;
+    private Image playerCardBattery;
+    private float mapRefreshTimer;
 
     private readonly System.Collections.Generic.List<UiButton> startButtons = new System.Collections.Generic.List<UiButton>();
     private readonly System.Collections.Generic.List<UiButton> pauseButtons = new System.Collections.Generic.List<UiButton>();
@@ -91,6 +103,14 @@ public class MenuSystem : MonoBehaviour
         Instance = this;
         GameSettings.EnsureLoaded();
         BuildAll();
+        TickManager.Register(SlowTick, 0.5f);
+    }
+
+    /// <summary>Slow periodic UI refresh driven by the single TickManager instead of a per-frame Update.</summary>
+    private void SlowTick(float dt)
+    {
+        if (view == View.Start) RefreshStart();
+        else if (view == View.Map) RefreshMap();
     }
 
     private void OnEnable()
@@ -150,10 +170,13 @@ public class MenuSystem : MonoBehaviour
         pauseRoot.gameObject.SetActive(v == View.Pause);
         phoneRoot.gameObject.SetActive(v == View.Phone);
         settingsRoot.gameObject.SetActive(v == View.Settings);
+        if (mapRoot != null) mapRoot.gameObject.SetActive(v == View.Map);
+        if (aboutRoot != null) aboutRoot.gameObject.SetActive(v == View.About);
         if (v == View.Start) RefreshStart();
         if (v == View.Pause) RefreshPause();
         if (v == View.Phone) RefreshPhone(true);
         if (v == View.Settings) RefreshSettings();
+        if (v == View.Map) RefreshMap();
         RefreshHudButtons();
     }
 
@@ -168,6 +191,8 @@ public class MenuSystem : MonoBehaviour
         if (settingsReturn == View.Start) ShowView(View.Start);
         else if (settingsReturn == View.Pause) ShowView(View.Pause);
         else if (settingsReturn == View.Phone) ShowView(View.Phone);
+        else if (settingsReturn == View.Map) ShowView(View.Map);
+        else if (settingsReturn == View.About) ShowView(View.About);
         else ShowView(View.None);
     }
 
@@ -250,6 +275,8 @@ public class MenuSystem : MonoBehaviour
         {
             if (view == View.Settings) { BackFromSettings(); Click(); return; }
             if (view == View.Phone) { ClosePhone(); Click(); return; }
+            if (view == View.Map) { ShowView(View.Start); Click(); return; }
+            if (view == View.About) { ShowView(View.Start); Click(); return; }
             if (GameFlow.State == GameState.Playing)
             {
                 if (ShopMenuUI.IsOpen) return;   // the shop menu handles Esc itself
@@ -294,6 +321,7 @@ public class MenuSystem : MonoBehaviour
         {
             case View.Start:
                 if (TapList(startButtons, pos)) return;
+                if (GlassUI.Hit(mapTapRect, pos)) { ShowView(View.Map); Click(); return; }
                 break;
             case View.Pause:
                 if (TapList(pauseButtons, pos)) return;
@@ -305,6 +333,12 @@ public class MenuSystem : MonoBehaviour
             case View.Phone:
                 if (TapList(phoneButtons, pos)) return;
                 TapPhone(pos);
+                break;
+            case View.Map:
+                if (TapList(mapButtons, pos)) return;
+                break;
+            case View.About:
+                if (TapList(aboutButtons, pos)) return;
                 break;
             case View.None:
                 if (hudCanvas.enabled)
@@ -359,6 +393,8 @@ public class MenuSystem : MonoBehaviour
         AnimateList(pauseButtons, now);
         AnimateList(phoneButtons, now);
         AnimateList(settingsButtons, now);
+        AnimateList(mapButtons, now);
+        AnimateList(aboutButtons, now);
     }
 
     private static void AnimateList(System.Collections.Generic.List<UiButton> list, float now)
@@ -389,14 +425,16 @@ public class MenuSystem : MonoBehaviour
         if (cam == null) cam = Camera.main;
         if (cam == null) return;
 
-        // Slow cinematic orbit around the player over the live city as the menu backdrop.
-        menuOrbitAngle += Time.unscaledDeltaTime * 4.2f;
-        Vector3 pivot = player.transform.position + Vector3.up * 2.1f;
-        Quaternion rot = Quaternion.Euler(9f, menuOrbitAngle, 0f);
-        Vector3 desired = pivot + rot * Vector3.back * 10.5f + Vector3.up * 0.9f;
+        // Aerial golden-hour view over the live city fills the right half of the start menu,
+        // while the left glass panel sits on top of the same live frame.
+        menuOrbitAngle += Time.unscaledDeltaTime * 1.8f;
+        float rad = menuOrbitAngle * Mathf.Deg2Rad;
+        Vector3 desired = new Vector3(-96f + Mathf.Sin(rad) * 14f, 80f, -190f + Mathf.Cos(rad) * 12f);
+        Vector3 look = new Vector3(-48f, 2f, 76f);
         cam.transform.position = desired;
-        cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation((pivot + Vector3.forward * 1.2f + Vector3.up * 0.2f) - desired, Vector3.up), 1f - Mathf.Exp(-3f * Time.unscaledDeltaTime));
-        cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 52f, 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));
+        cam.transform.rotation = Quaternion.LookRotation(look - desired, Vector3.up);
+        cam.fieldOfView = 50f;
+        cam.farClipPlane = Mathf.Max(cam.farClipPlane, 900f);
     }
 
     // ---------------------------------------------------------------- text refresh
@@ -405,16 +443,55 @@ public class MenuSystem : MonoBehaviour
     {
         bool hasSave = SaveSystem.HasSave;
         newGameButton.enabled = true;
-        continueButton.enabled = hasSave;
-        if (hasSave)
+        continueButton.enabled = true;
+        continueButton.label.text = hasSave
+            ? "<size=44>PLAY</size>\n<size=19>CONTINUE STORY  |  ONLINE</size>"
+            : "<size=44>PLAY</size>\n<size=19>START STORY  |  ONLINE</size>";
+        if (hasSave) startSaveText.text = "SAVE:   " + SaveSystem.PeekSummary();
+        else startSaveText.text = "NO SAVE YET  ·  PROGRESS SAVES AT THE SAFEHOUSE, MISSIONS AND PAUSE";
+
+        // Live player card: cash, rank from progress, world clock and battery.
+        int cash = MoneySystem.Instance != null ? MoneySystem.Instance.Cash : (SaveSystem.Current != null ? SaveSystem.Current.cash : 0);
+        playerCardCash.text = "$" + cash.ToString("N0");
+        int done = MissionSystem.Instance != null ? MissionSystem.Instance.CompletedCount : 0;
+        int tokens = PickupSystem.Instance != null ? PickupSystem.Instance.TokenCount : 0;
+        int rank = 1 + done * 3 + tokens + Mathf.Clamp((int)(SessionClock.PlaySeconds / 180f), 0, 60);
+        playerCardRank.text = "RANK " + rank;
+        WorldAtmosphere atmo = WorldAtmosphere.Instance;
+        playerCardClock.text = atmo != null ? Clock12(atmo.TimeOfDay) : "09:05 AM";
+        float battery = Mathf.Clamp01(SystemInfo.batteryLevel >= 0f ? SystemInfo.batteryLevel : 0.8f);
+        playerCardBattery.rectTransform.sizeDelta = new Vector2(Mathf.Max(4f, 30f * battery), 12f);
+    }
+
+    private static string Clock12(float hour)
+    {
+        int h = Mathf.FloorToInt(hour) % 24;
+        int m = Mathf.FloorToInt((hour - Mathf.Floor(hour)) * 60f);
+        string suffix = h >= 12 ? "PM" : "AM";
+        int h12 = h % 12; if (h12 == 0) h12 = 12;
+        return h12.ToString("00") + ":" + m.ToString("00") + " " + suffix;
+    }
+
+    private void RefreshMap()
+    {
+        if (player == null) player = FindAnyObjectByType<PlayerController>();
+        if (mapPlayerArrow != null && player != null)
         {
-            continueButton.label.text = "CONTINUE";
-            startSaveText.text = "SAVE:   " + SaveSystem.PeekSummary();
+            Vector3 p = player.InCar && player.car != null ? player.car.transform.position : player.transform.position;
+            float u = Mathf.InverseLerp(MinimapHUD.WorldMinX, MinimapHUD.WorldMinX + MinimapHUD.WorldW, p.x);
+            float v = Mathf.InverseLerp(-520f, 700f, p.z);
+            mapPlayerArrow.anchoredPosition = new Vector2((u - 0.5f) * 1300f, (v - 0.5f) * 760f);
+            if (cam == null) cam = Camera.main;
+            if (cam != null) mapPlayerArrow.localRotation = Quaternion.Euler(0f, 0f, -cam.transform.eulerAngles.y);
         }
-        else
+        if (mapMissionNames != null && MissionSystem.Instance != null)
         {
-            continueButton.label.text = "CONTINUE  <size=22>(NO SAVE YET)</size>";
-            startSaveText.text = "START A NEW GAME  ·  YOUR PROGRESS SAVES AT THE SAFEHOUSE, MISSIONS AND PAUSE";
+            for (int i = 0; i < mapMissionNames.Length; i++)
+            {
+                bool done = MissionSystem.Instance.IsDone(i);
+                bool active = MissionSystem.Instance.ActiveIndex == i;
+                mapMissionNames[i].color = active ? Gold : (done ? Mint : SoftWhite);
+            }
         }
     }
 
@@ -452,6 +529,7 @@ public class MenuSystem : MonoBehaviour
             case 5: GameSettings.SetTouchScale(GameSettings.TouchScale + dir * 0.05f); break;
             case 6: GameSettings.CycleTouchLayout(dir); break;
             case 7: GameSettings.ToggleRadio(); break;
+            case 8: GameSettings.TogglePerfOverlay(); break;
         }
         RefreshSettings();
     }
@@ -482,6 +560,7 @@ public class MenuSystem : MonoBehaviour
                 case 5: v = Mathf.RoundToInt(GameSettings.TouchScale * 100f).ToString() + "%"; break;
                 case 6: v = GameSettings.TouchLayout == 0 ? "STICK LEFT" : "STICK RIGHT"; break;
                 case 7: v = GameSettings.RadioOn ? "ON" : "OFF"; break;
+                case 8: v = GameSettings.PerfOverlay ? "ON" : "OFF"; break;
                 default: v = ""; break;
             }
             r.valueText.text = v;
@@ -624,6 +703,8 @@ public class MenuSystem : MonoBehaviour
         BuildPause(mainSafe);
         BuildSettings(mainSafe);
         BuildPhone(mainSafe);
+        BuildMap(mainSafe);
+        BuildAbout(mainSafe);
         BuildHudButtons();
 
         startRoot.gameObject.SetActive(false);
@@ -638,42 +719,267 @@ public class MenuSystem : MonoBehaviour
         startRoot = GlassUI.FullRect("StartMenu", root);
         RectTransform full = startRoot;
 
-        // Dim the live city slightly and add a dark gradient at the bottom for readable text.
-        var dim = GlassUI.Image(full, "Dim", null, new Color(0.01f, 0.015f, 0.05f, 0.34f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5000f, 3000f));
-        dim.sprite = GlassUI.Disc; dim.type = Image.Type.Simple;
-        var grad = GlassUI.Image(full, "BottomGrad", GlassUI.GradV, new Color(0.01f, 0.02f, 0.08f, 0.78f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(5000f, 760f));
-        grad.type = Image.Type.Simple;
+        // ---- LEFT HALF: dark liquid-glass panel over the live aerial city view on the right.
+        const float panelW = 760f;
+        RectTransform left = GlassUI.Rect("LeftPanel", full, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(panelW, 1080f));
+        GlassUI.Image(left, "BackFill", null, new Color(0.022f, 0.028f, 0.075f, 0.93f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(panelW, 1080f));
+        GlassUI.Image(left, "GlowPink", GlassUI.SoftCircle, new Color(0.95f, 0.25f, 0.60f, 0.20f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(-120f, 140f), new Vector2(720f, 720f)).type = Image.Type.Simple;
+        GlassUI.Image(left, "GlowCyan", GlassUI.SoftCircle, new Color(0.20f, 0.75f, 1f, 0.16f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(-140f, -120f), new Vector2(760f, 760f)).type = Image.Type.Simple;
+        // Neon edge line that separates the glass panel from the live map view.
+        GlassUI.Image(left, "EdgePink", null, new Color(1f, 0.35f, 0.72f, 0.85f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(4f, 1080f));
+        GlassUI.Image(left, "EdgeCyan", null, new Color(0.35f, 0.85f, 1f, 0.55f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(7f, 0f), new Vector2(10f, 1080f));
 
-        // Liquid-light blobs behind the title.
-        GlassUI.Image(full, "GlowPink", GlassUI.SoftCircle, new Color(1f, 0.30f, 0.62f, 0.30f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-430f, 90f), new Vector2(1050f, 1050f)).type = Image.Type.Simple;
-        GlassUI.Image(full, "GlowCyan", GlassUI.SoftCircle, new Color(0.25f, 0.82f, 1f, 0.26f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(500f, 170f), new Vector2(980f, 980f)).type = Image.Type.Simple;
-        GlassUI.Image(full, "GlowGold", GlassUI.SoftCircle, new Color(1f, 0.72f, 0.25f, 0.20f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(120f, -330f), new Vector2(1120f, 760f)).type = Image.Type.Simple;
+        // ---- logo
+        GlassUI.Text(left, "Logo1", "grand theft", 54, Color.white, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(panelW * 0.5f, -54f), new Vector2(600f, 60f), TextAnchor.MiddleCenter, true, FontStyle.Bold);
+        GlassUI.Text(left, "Logo2", "auto", 66, Color.white, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(panelW * 0.5f + 74f, -108f), new Vector2(300f, 74f), TextAnchor.MiddleRight, true, FontStyle.Bold);
+        var viShadow = GlassUI.Text(left, "LogoVI_Shadow", "VI", 132, new Color(1f, 0.32f, 0.72f, 0.95f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(panelW * 0.5f + 76f, -152f), new Vector2(240f, 130f), TextAnchor.MiddleLeft, false, FontStyle.Bold);
+        viShadow.rectTransform.anchoredPosition = new Vector2(panelW * 0.5f + 82f, -154f);
+        var vi = GlassUI.Text(left, "LogoVI", "VI", 132, new Color(1f, 0.62f, 0.22f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(panelW * 0.5f + 76f, -148f), new Vector2(240f, 130f), TextAnchor.MiddleLeft, false, FontStyle.Bold);
+        var viOutline = vi.gameObject.AddComponent<Outline>();
+        viOutline.effectColor = new Color(0.35f, 0.08f, 0.42f, 0.9f); viOutline.effectDistance = new Vector2(3f, -3f);
+        GlassUI.Text(left, "MobileEdition", "M O B I L E   E D I T I O N", 21, Ice, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(panelW * 0.5f, -278f), new Vector2(600f, 28f), TextAnchor.MiddleCenter);
 
-        // Title glass chip.
-        RectTransform chip = GlassUI.Rect("TitleChip", full, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(980f, 286f));
-        GlassUI.Image(chip, "ChipFill", GlassUI.RoundFill, new Color(0.04f, 0.05f, 0.13f, 0.34f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980f, 286f));
-        GlassUI.Image(chip, "ChipStroke", GlassUI.RoundStroke, new Color(1f, 1f, 1f, 0.30f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980f, 286f));
-        GlassUI.Image(chip, "ChipLine", GlassUI.RoundFill, new Color(1f, 1f, 1f, 0.40f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(900f, 3f));
+        // ---- player card (avatar, name, rank, money, clock / battery)
+        RectTransform card = GlassUI.GlassPanel(left, "PlayerCard", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -322f), new Vector2(680f, 112f), new Color(0.08f, 0.10f, 0.22f, 0.66f), 0.32f);
+        RectTransform avatar = GlassUI.Rect("Avatar", card, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(76f, 76f));
+        var avBg = avatar.gameObject.AddComponent<Image>(); avBg.sprite = GlassUI.RoundFill; avBg.type = Image.Type.Sliced; avBg.color = new Color(0.30f, 0.64f, 0.92f, 1f); avBg.raycastTarget = false;
+        GlassUI.Image(avatar, "AvPink", null, new Color(1f, 0.40f, 0.62f, 0.45f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(76f, 34f));
+        GlassUI.Text(avatar, "AvLetter", "J", 46, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(70f, 60f), TextAnchor.MiddleCenter, true, FontStyle.Bold);
+        playerCardName = GlassUI.Text(card, "Name", "JASON_01", 32, Color.white, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(114f, -22f), new Vector2(300f, 38f), TextAnchor.MiddleLeft);
+        playerCardRank = GlassUI.Text(card, "Rank", "RANK 24", 21, new Color(0.80f, 0.86f, 0.96f, 0.9f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(114f, -62f), new Vector2(260f, 28f), TextAnchor.MiddleLeft, true, FontStyle.Normal);
+        playerCardCash = GlassUI.Text(card, "Cash", "$1,250,000", 32, new Color(0.45f, 0.95f, 0.60f, 1f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-22f, 16f), new Vector2(300f, 38f), TextAnchor.MiddleRight);
+        // Clock and battery in the top right of the card.
+        playerCardClock = GlassUI.Text(card, "Clock", "09:05 AM", 20, new Color(0.92f, 0.95f, 1f, 0.92f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -14f), new Vector2(160f, 26f), TextAnchor.MiddleRight, true, FontStyle.Normal);
+        RectTransform bat = GlassUI.Rect("CardBattery", card, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-190f, -27f), new Vector2(46f, 22f));
+        var batBg = bat.gameObject.AddComponent<Image>(); batBg.sprite = GlassUI.RoundFill; batBg.type = Image.Type.Sliced; batBg.color = new Color(0.04f, 0.06f, 0.14f, 0.8f); batBg.raycastTarget = false;
+        GlassUI.Image(bat, "BatStroke", GlassUI.RoundStroke, new Color(1f, 1f, 1f, 0.7f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46f, 22f));
+        playerCardBattery = GlassUI.Image(bat, "BatFill", GlassUI.RoundFill, new Color(0.86f, 0.95f, 1f, 0.95f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(30f, 12f));
 
-        var titleShadow = GlassUI.Text(chip, "TitleShadow", "GTA VI", 178, new Color(1f, 0.25f, 0.55f, 0.55f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(5f, -14f), new Vector2(940f, 190f), TextAnchor.MiddleCenter, false);
-        titleShadow.rectTransform.anchoredPosition = new Vector2(6f, -8f);
-        var title = GlassUI.Text(chip, "Title", "GTA VI", 178, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 18f), new Vector2(940f, 190f), TextAnchor.MiddleCenter, false);
-        var o = title.gameObject.AddComponent<Outline>();
-        o.effectColor = new Color(0.15f, 0.05f, 0.25f, 0.75f); o.effectDistance = new Vector2(3f, -3f);
-        GlassUI.Text(chip, "Mobile", "M O B I L E   ·   V I C E   C I T Y", 34, Ice, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(900f, 44f), TextAnchor.MiddleCenter);
-        GlassUI.Text(chip, "Tag", "SUNSET CITY  ·  ENDLESS NEON  ·  v0.3.0", 22, new Color(1f, 0.84f, 0.42f, 0.95f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 13f), new Vector2(900f, 28f), TextAnchor.MiddleCenter);
-
-        // Button card.
-        RectTransform panel = GlassUI.GlassPanel(full, "StartPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(620f, 430f), GlassTint, 0.42f);
-        newGameButton = MakeButton(panel, "NewGame", "NEW GAME", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(520f, 92f), new Color(0.98f, 0.36f, 0.62f, 0.94f), true, 38, StartNewGame);
-        continueButton = MakeButton(panel, "Continue", "CONTINUE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -156f), new Vector2(520f, 92f), new Color(0.28f, 0.86f, 1f, 0.95f), false, 38, ContinueGame);
-        UiButton settingsButton = MakeButton(panel, "Settings", "SETTINGS", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -268f), new Vector2(520f, 92f), new Color(0.72f, 0.58f, 1f, 0.95f), false, 38, delegate { OpenSettings(View.Start); });
-        startButtons.Add(newGameButton);
+        // ---- big gradient PLAY button
+        Action playAction = delegate { if (SaveSystem.HasSave) ContinueGame(); else StartNewGame(); };
+        continueButton = MakeButton(left, "Play", "PLAY\n<size=19>CONTINUE STORY  |  ONLINE</size>", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -452f), new Vector2(680f, 118f), new Color(1f, 0.32f, 0.62f, 0.96f), true, 44, playAction);
+        // Gradient look: warm orange wash on the right half + pink outer glow.
+        continueButton.fill.color = new Color(1f, 0.32f, 0.62f, 0.96f);
+        GlassUI.Image(continueButton.root, "GradWarm", GlassUI.RoundFill, new Color(1f, 0.56f, 0.24f, 0.72f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2(360f, 110f));
+        GlassUI.Image(continueButton.root, "Glow", GlassUI.RoundStroke, new Color(1f, 0.35f, 0.62f, 0.45f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 138f));
+        var playTri = GlassUI.Image(continueButton.root, "PlayTri", GlassUI.Arrow, new Color(1f, 1f, 1f, 0.96f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(62f, 0f), new Vector2(46f, 46f));
+        playTri.type = Image.Type.Simple; playTri.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+        SetLeftLabel(continueButton, 112f, 540f, 104f);
         startButtons.Add(continueButton);
+
+        // ---- SETTINGS and ABOUT buttons
+        UiButton settingsButton = MakeButton(left, "SettingsStart", "", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -590f), new Vector2(680f, 92f), new Color(0.72f, 0.58f, 1f, 0.95f), false, 36, delegate { OpenSettings(View.Start); });
+        GlassUI.Image(settingsButton.root, "Gear", GlassUI.CircleRing, Ice, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(58f, 0f), new Vector2(48f, 48f)).type = Image.Type.Simple;
+        GlassUI.Image(settingsButton.root, "GearHub", GlassUI.Disc, Ice, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(58f, 0f), new Vector2(16f, 16f)).type = Image.Type.Simple;
+        settingsButton.label.text = "<size=34>SETTINGS</size>\n<size=17><color=#B8C2DA>CONTROLS, AUDIO &amp; GRAPHICS</color></size>";
+        SetLeftLabel(settingsButton, 102f, 560f, 84f);
         startButtons.Add(settingsButton);
 
-        startSaveText = GlassUI.Text(full, "SaveSummary", "", 24, new Color(0.90f, 0.94f, 1f, 0.86f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 82f), new Vector2(1500f, 36f), TextAnchor.MiddleCenter);
-        GlassUI.Text(full, "Footer", "TOUCH  ·  KEYBOARD  ·  GAMEPAD     |     MADE FOR IPHONE 15 PRO+", 21, new Color(1f, 1f, 1f, 0.55f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(1500f, 30f), TextAnchor.MiddleCenter);
+        UiButton aboutButton = MakeButton(left, "AboutStart", "", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -698f), new Vector2(680f, 92f), new Color(0.42f, 0.60f, 1f, 0.95f), false, 36, delegate { ShowView(View.About); });
+        GlassUI.Image(aboutButton.root, "Shield", GlassUI.RoundStroke, Ice, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(58f, 0f), new Vector2(44f, 50f));
+        GlassUI.Text(aboutButton.root, "Info", "i", 30, Ice, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(58f, 1f), new Vector2(30f, 36f), TextAnchor.MiddleCenter);
+        aboutButton.label.text = "<size=34>ABOUT</size>\n<size=17><color=#B8C2DA>GAME INFO, CREDITS &amp; VERSION</color></size>";
+        SetLeftLabel(aboutButton, 102f, 560f, 84f);
+        startButtons.Add(aboutButton);
+
+        // ---- bottom row: STORE, SOCIAL CLUB, sound, settings (round)
+        UiButton store = MakeButton(left, "Store", "STORE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-252f, -856f), new Vector2(168f, 58f), new Color(0.42f, 0.60f, 1f, 0.9f), false, 24, delegate { HudNotifyShow("STORE  ·  VISIT THE SHOP IN THE CITY"); });
+        UiButton club = MakeButton(left, "SocialClub", "SOCIAL CLUB", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-74f, -856f), new Vector2(200f, 58f), new Color(0.42f, 0.60f, 1f, 0.9f), false, 24, delegate { HudNotifyShow("SOCIAL CLUB  ·  VICE CITY  ·  @TYLIAN.DEV"); });
+        startButtons.Add(store); startButtons.Add(club);
+        MakeRoundStartButton(left, new Vector2(128f, -856f), 58f, Ice, "SFX", delegate { float v = GameSettings.SfxVolume > 0.01f ? 0f : 0.85f; GameSettings.SetSfxVolume(v); StartSoundLabel(); });
+        MakeRoundStartButton(left, new Vector2(208f, -856f), 58f, Ice, "II", delegate { OpenSettings(View.Start); });
+
+        // ---- new game pill and save summary
+        newGameButton = MakeButton(left, "NewGame", "NEW GAME", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-232f, -934f), new Vector2(196f, 54f), new Color(0.28f, 0.86f, 1f, 0.9f), false, 24, StartNewGame);
+        startButtons.Add(newGameButton);
+        startSaveText = GlassUI.Text(left, "SaveSummary", "", 18, new Color(0.86f, 0.90f, 1f, 0.78f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1000f), new Vector2(680f, 26f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
+        GlassUI.Text(left, "Footer", "v0.3.1  ·  TOUCH · KEYBOARD · GAMEPAD  ·  MADE FOR IPHONE 15 PRO+", 16, new Color(1f, 1f, 1f, 0.45f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1030f), new Vector2(680f, 22f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
+
+        // ---- RIGHT HALF: live aerial city view with pins, compass and the tap-to-expand map pill.
+        mapTapRect = GlassUI.Rect("MapTapArea", full, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(1160f, 1200f));
+        BuildMapPins(full);
+        BuildCompass(full);
+        RectTransform expand = GlassUI.Rect("ExpandPill", full, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-230f, 30f), new Vector2(360f, 46f));
+        var exFill = expand.gameObject.AddComponent<Image>(); exFill.sprite = GlassUI.RoundFill; exFill.type = Image.Type.Sliced; exFill.color = new Color(0.04f, 0.06f, 0.14f, 0.62f); exFill.raycastTarget = false;
+        GlassUI.Image(expand, "ExStroke", GlassUI.RoundStroke, new Color(1f, 1f, 1f, 0.42f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360f, 46f));
+        GlassUI.Text(expand, "Txt", "TAP TO EXPAND MAP", 22, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(340f, 32f), TextAnchor.MiddleCenter);
+    }
+
+    private static void SetLeftLabel(UiButton b, float x, float w, float h)
+    {
+        RectTransform rt = b.label.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+        rt.pivot = new Vector2(0f, 0.5f);
+        rt.anchoredPosition = new Vector2(x, 0f);
+        rt.sizeDelta = new Vector2(w, h);
+        b.label.alignment = TextAnchor.MiddleLeft;
+    }
+
+    private static void HudNotifyShow(string text)
+    {
+        HudNotify.Show(text, Color.white, 2.5f);
+    }
+
+    private void StartSoundLabel() { }
+
+    private UiButton MakeRoundStartButton(Transform parent, Vector2 pos, float d, Color accent, string text, Action onClick)
+    {
+        var b = new UiButton();
+        b.accent = accent; b.baseFill = new Color(0.08f, 0.10f, 0.22f, 0.66f); b.onClick = onClick;
+        b.root = GlassUI.Rect("Round_" + text, parent, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), pos, new Vector2(d, d));
+        b.fill = GlassUI.Image(b.root, "Fill", GlassUI.Disc, b.baseFill, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d));
+        b.fill.type = Image.Type.Simple; b.fill.raycastTarget = true;
+        b.stroke = GlassUI.Image(b.root, "Stroke", GlassUI.CircleRing, new Color(1f, 1f, 1f, 0.72f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d));
+        b.stroke.type = Image.Type.Simple;
+        b.label = GlassUI.Text(b.root, "Label", text, 22, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d), TextAnchor.MiddleCenter);
+        startButtons.Add(b);
+        return b;
+    }
+
+    private void BuildMapPins(RectTransform full)
+    {
+        // Decorative markers over the live aerial view: mission star, gun shop, home, car, marina, boutiques.
+        Color[] colors = { Gold, new Color(0.25f, 0.80f, 1f), Violet, Pink, new Color(1f, 0.62f, 0.25f), Mint };
+        string[] glyphs = { "★", "G", "H", "C", "P", "B" };
+        Vector2[] pos = { new Vector2(-520f, 90f), new Vector2(-300f, 40f), new Vector2(-660f, -40f), new Vector2(-380f, -170f), new Vector2(-740f, -250f), new Vector2(-180f, -230f) };
+        RectTransform layer = GlassUI.Rect("MapPins", full, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(1160f, 1080f));
+        for (int i = 0; i < colors.Length; i++)
+        {
+            RectTransform pin = GlassUI.Rect("Pin" + i, layer, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos[i], new Vector2(52f, 52f));
+            GlassUI.Image(pin, "Shadow", GlassUI.SoftCircle, new Color(0f, 0f, 0.02f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -5f), new Vector2(84f, 84f)).type = Image.Type.Simple;
+            GlassUI.Image(pin, "Fill", GlassUI.Disc, new Color(0.05f, 0.07f, 0.16f, 0.88f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52f, 52f)).type = Image.Type.Simple;
+            GlassUI.Image(pin, "Ring", GlassUI.CircleRing, colors[i], new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52f, 52f)).type = Image.Type.Simple;
+            GlassUI.Text(pin, "Glyph", glyphs[i], 24, colors[i], new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(52f, 40f), TextAnchor.MiddleCenter);
+        }
+    }
+
+    private void BuildCompass(RectTransform full)
+    {
+        RectTransform compass = GlassUI.Rect("Compass", full, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-150f, 130f), new Vector2(150f, 150f));
+        GlassUI.Image(compass, "Ring", GlassUI.CircleRing, new Color(1f, 1f, 1f, 0.55f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(150f, 150f)).type = Image.Type.Simple;
+        GlassUI.Image(compass, "RingIn", GlassUI.CircleRing, new Color(1f, 1f, 1f, 0.30f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(104f, 104f)).type = Image.Type.Simple;
+        GlassUI.Image(compass, "VLine", null, new Color(1f, 1f, 1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 140f));
+        GlassUI.Image(compass, "HLine", null, new Color(1f, 1f, 1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140f, 2f));
+        GlassUI.Image(compass, "Needle", GlassUI.Arrow, new Color(1f, 0.42f, 0.70f, 0.95f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(14f, 54f)).type = Image.Type.Simple;
+        GlassUI.Text(compass, "N", "N", 24, Color.white, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(40f, 28f), TextAnchor.MiddleCenter);
+        GlassUI.Text(compass, "S", "S", 20, new Color(1f, 1f, 1f, 0.8f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 4f), new Vector2(40f, 24f), TextAnchor.MiddleCenter);
+        GlassUI.Text(compass, "E", "E", 20, new Color(1f, 1f, 1f, 0.8f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-8f, 0f), new Vector2(36f, 24f), TextAnchor.MiddleCenter);
+        GlassUI.Text(compass, "W", "W", 20, new Color(1f, 1f, 1f, 0.8f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(8f, 0f), new Vector2(36f, 24f), TextAnchor.MiddleCenter);
+    }
+
+    private void BuildMap(RectTransform root)
+    {
+        mapRoot = GlassUI.FullRect("MapView", root);
+        RectTransform full = mapRoot;
+        var dim = GlassUI.Image(full, "Dim", GlassUI.Disc, new Color(0.01f, 0.015f, 0.05f, 0.82f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5000f, 3000f));
+        dim.type = Image.Type.Simple;
+        GlassUI.Image(full, "GlowPink", GlassUI.SoftCircle, new Color(1f, 0.30f, 0.62f, 0.16f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-520f, 120f), new Vector2(980f, 980f)).type = Image.Type.Simple;
+        GlassUI.Image(full, "GlowCyan", GlassUI.SoftCircle, new Color(0.25f, 0.82f, 1f, 0.16f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(540f, -120f), new Vector2(960f, 960f)).type = Image.Type.Simple;
+
+        RectTransform panel = GlassUI.GlassPanel(full, "MapPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(1380f, 930f), GlassTint, 0.44f);
+        GlassUI.Image(panel, "Accent", GlassUI.RoundFill, Pink, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -26f), new Vector2(10f, 40f));
+        GlassUI.Text(panel, "Title", "VICE CITY MAP", 42, Color.white, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(62f, -22f), new Vector2(600f, 48f), TextAnchor.MiddleLeft);
+        GlassUI.Text(panel, "Sub", "TAP A MISSION PIN TO START IT", 20, Gold, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -34f), new Vector2(520f, 28f), TextAnchor.MiddleRight);
+
+        // Map image: the same live map texture as the minimap, cropped to the whole city.
+        RectTransform mapArea = GlassUI.Rect("MapArea", panel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(1300f, 760f));
+        var areaMask = mapArea.gameObject.AddComponent<Image>(); areaMask.sprite = GlassUI.RoundFill; areaMask.type = Image.Type.Sliced; areaMask.color = new Color(0.03f, 0.05f, 0.11f, 0.95f); areaMask.raycastTarget = false;
+        var mask = mapArea.gameObject.AddComponent<Mask>(); mask.showMaskGraphic = true;
+        var mapImgGo = new GameObject("MapImage", typeof(RectTransform));
+        mapImgGo.transform.SetParent(mapArea, false);
+        var mrt = (RectTransform)mapImgGo.transform;
+        mrt.anchorMin = Vector2.zero; mrt.anchorMax = Vector2.one; mrt.offsetMin = Vector2.zero; mrt.offsetMax = Vector2.zero;
+        var raw = mapImgGo.AddComponent<RawImage>();
+        raw.raycastTarget = false; raw.color = new Color(1f, 1f, 1f, 0.98f);
+        raw.texture = MinimapHUD.Instance != null ? MinimapHUD.Instance.MapTexture : null;
+        if (raw.texture == null)
+        {
+            var mh = FindAnyObjectByType<MinimapHUD>();
+            if (mh != null) raw.texture = mh.MapTexture;
+        }
+        // Only show the playable part of the map texture (z -520 .. 700) so it fills the wide panel.
+        float v0 = (-520f - MinimapHUD.WorldMinZ) / MinimapHUD.WorldH;
+        float v1 = (700f - MinimapHUD.WorldMinZ) / MinimapHUD.WorldH;
+        raw.uvRect = new Rect(0f, v0, 1f, v1 - v0);
+
+        // Mission pins.
+        float mapW = 1300f, mapH = 760f;
+        mapMissionPins = new RectTransform[5];
+        mapMissionNames = new Text[5];
+        for (int i = 0; i < 5; i++)
+        {
+            Vector3 wp = MissionSystem.MissionPinPosition(i);
+            float u = Mathf.InverseLerp(MinimapHUD.WorldMinX, MinimapHUD.WorldMinX + MinimapHUD.WorldW, wp.x);
+            float v = Mathf.InverseLerp(-520f, 700f, wp.z);
+            Vector2 p = new Vector2((u - 0.5f) * mapW, (v - 0.5f) * mapH);
+            RectTransform pin = GlassUI.Rect("MissionPin" + i, mapArea, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), p, new Vector2(52f, 52f));
+            GlassUI.Image(pin, "Shadow", GlassUI.SoftCircle, new Color(0f, 0f, 0.02f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(82f, 82f)).type = Image.Type.Simple;
+            GlassUI.Image(pin, "Fill", GlassUI.Disc, new Color(0.05f, 0.07f, 0.16f, 0.9f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52f, 52f)).type = Image.Type.Simple;
+            GlassUI.Image(pin, "Ring", GlassUI.CircleRing, Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(52f, 52f)).type = Image.Type.Simple;
+            GlassUI.Text(pin, "Num", (i + 1).ToString(), 24, Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(52f, 40f), TextAnchor.MiddleCenter);
+            mapMissionPins[i] = pin;
+            var btn = new UiButton { root = pin, onClick = MakeMissionStarter(i) };
+            mapButtons.Add(btn);
+        }
+        // Player arrow.
+        mapPlayerArrow = GlassUI.Rect("MapPlayer", mapArea, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34f, 34f));
+        GlassUI.Image(mapPlayerArrow, "Arrow", GlassUI.Arrow, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34f, 34f)).type = Image.Type.Simple;
+
+        // Legend / mission list under the map.
+        for (int i = 0; i < 5; i++)
+        {
+            mapMissionNames[i] = GlassUI.Text(panel, "MissionLabel" + i, (i + 1) + "  " + MissionSystem.MissionName(i), 22, SoftWhite, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(60f + i * 252f, -866f), new Vector2(246f, 30f), TextAnchor.MiddleLeft, true, FontStyle.Normal);
+        }
+
+        UiButton close = MakeButton(panel, "CloseMap", "CLOSE MAP", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -56f), new Vector2(180f, 46f), Ice, false, 22, delegate { ShowView(View.Start); });
+        close.root.anchoredPosition = new Vector2(-36f, -66f);
+        mapButtons.Add(close);
+        mapRoot.gameObject.SetActive(false);
+    }
+
+    private Action MakeMissionStarter(int index)
+    {
+        return delegate
+        {
+            if (MissionSystem.Instance != null && MissionSystem.Instance.HasActive) { HudNotifyShow("FINISH THE ACTIVE MISSION FIRST"); return; }
+            if (!GameFlow.Playing)
+            {
+                if (SaveSystem.HasSave) GameFlow.ContinueGame(); else GameFlow.StartNewGame();
+            }
+            if (MissionSystem.Instance != null)
+            {
+                ShowView(View.None);
+                MissionSystem.Instance.StartMission(index, true);
+            }
+        };
+    }
+
+    private void BuildAbout(RectTransform root)
+    {
+        aboutRoot = GlassUI.FullRect("AboutView", root);
+        var dim = GlassUI.Image(aboutRoot, "Dim", GlassUI.Disc, new Color(0.01f, 0.015f, 0.05f, 0.78f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(5000f, 3000f));
+        dim.type = Image.Type.Simple;
+        GlassUI.Image(aboutRoot, "GlowPink", GlassUI.SoftCircle, new Color(1f, 0.30f, 0.62f, 0.20f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-380f, 100f), new Vector2(880f, 880f)).type = Image.Type.Simple;
+        GlassUI.Image(aboutRoot, "GlowCyan", GlassUI.SoftCircle, new Color(0.25f, 0.82f, 1f, 0.20f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(420f, -140f), new Vector2(860f, 860f)).type = Image.Type.Simple;
+        RectTransform panel = GlassUI.GlassPanel(aboutRoot, "AboutPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 760f), GlassTint, 0.46f);
+        GlassUI.Image(panel, "Accent", GlassUI.RoundFill, Ice, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -36f), new Vector2(10f, 48f));
+        GlassUI.Text(panel, "Title", "ABOUT", 50, Color.white, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -30f), new Vector2(400f, 56f), TextAnchor.MiddleLeft);
+        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.1", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -44f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
+        GlassUI.Text(panel, "Body",
+            "GTA VI MOBILE  ·  VICE CITY\n\n" +
+            "An open-world Vice City sandbox for iPhone 15 Pro and newer.\n" +
+            "5 story missions, 24 hidden Vice Tokens, a garage, shops, a\n" +
+            "phone, day and night, weather, radio, traffic, pedestrians,\n" +
+            "police and a wanted level.\n\n" +
+            "GRAPHICS  URP 17 forward+  ·  Metal  ·  dynamic resolution\n" +
+            "60 FPS performance / balanced modes and a 30 FPS high-fidelity mode\n" +
+            "LOD groups  ·  baked occlusion culling  ·  GPU Resident Drawer\n\n" +
+            "DESIGN  Tylian  ·  Built with Unity 6000.7.1f1\n" +
+            "Reference art by the owner. Made for iPhone.",
+            25, SoftWhite, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -110f), new Vector2(820f, 540f), TextAnchor.UpperLeft, true, FontStyle.Normal);
+        UiButton back = MakeButton(panel, "BackAbout", "BACK", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(320f, 70f), Ice, false, 32, delegate { ShowView(View.Start); });
+        aboutButtons.Add(back);
+        aboutRoot.gameObject.SetActive(false);
     }
 
     private void BuildPause(RectTransform root)
@@ -708,24 +1014,24 @@ public class MenuSystem : MonoBehaviour
         RectTransform panel = GlassUI.GlassPanel(settingsRoot, "SettingsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1050f, 900f), GlassTint, 0.46f);
         GlassUI.Image(panel, "Accent", GlassUI.RoundFill, Pink, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -36f), new Vector2(10f, 48f));
         GlassUI.Text(panel, "Title", "SETTINGS", 50, Color.white, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -32f), new Vector2(600f, 58f), TextAnchor.MiddleLeft);
-        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.0", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -46f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
+        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.1", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -46f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
 
         string[] labels =
         {
             "GRAPHICS QUALITY", "MUSIC VOLUME", "SOUND EFFECTS", "LOOK SENSITIVITY",
-            "INVERT LOOK", "TOUCH BUTTON SIZE", "TOUCH BUTTON LAYOUT", "RADIO"
+            "INVERT LOOK", "TOUCH BUTTON SIZE", "TOUCH BUTTON LAYOUT", "RADIO", "PERFORMANCE OVERLAY"
         };
         for (int i = 0; i < labels.Length; i++)
         {
             var r = new SettingRow { id = i };
-            float y = -104f - i * 82f;
-            r.row = GlassUI.Rect("SettingRow" + i, panel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(950f, 70f));
+            float y = -98f - i * 74f;
+            r.row = GlassUI.Rect("SettingRow" + i, panel, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(950f, 64f));
             var rowFill = r.row.gameObject.AddComponent<Image>();
             rowFill.sprite = GlassUI.RoundFill;
             rowFill.type = Image.Type.Sliced;
             rowFill.color = CardTint;
             rowFill.raycastTarget = true;
-            GlassUI.Image(r.row, "RowStroke", GlassUI.RoundStroke, new Color(1f, 1f, 1f, 0.20f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(950f, 70f));
+            GlassUI.Image(r.row, "RowStroke", GlassUI.RoundStroke, new Color(1f, 1f, 1f, 0.20f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(950f, 64f));
             GlassUI.Text(r.row, "Label", labels[i], 26, SoftWhite, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(400f, 40f), TextAnchor.MiddleLeft);
 
             r.left = GlassUI.Rect("Left", r.row, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-340f, 0f), new Vector2(56f, 52f));
@@ -808,12 +1114,12 @@ public class MenuSystem : MonoBehaviour
         hudCanvas = GlassUI.MakeCanvas(transform, "HudButtonsCanvas", 215);
         RectTransform safe = GlassUI.FullRect("SafeArea", hudCanvas.transform);
 
-        // Two round liquid-glass buttons stacked at the top-right corner, inside the safe area.
-        const float d = 86f;
-        hudPauseRect = GlassUI.Rect("PauseButton", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -12f), new Vector2(d, d));
-        hudPauseBg = MakeRoundHudButton(hudPauseRect, d, Ice, "II", 34, false);
-        hudPhoneRect = GlassUI.Rect("PhoneButton", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -110f), new Vector2(d, d));
-        hudPhoneBg = MakeRoundHudButton(hudPhoneRect, d, Pink, "TEL", 26, true);
+        // Two round liquid-glass buttons at the bottom centre, clear of the minimap, bars, joystick and action cluster.
+        const float d = 70f;
+        hudPauseRect = GlassUI.Rect("PauseButton", safe, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-134f, 26f), new Vector2(d, d));
+        hudPauseBg = MakeRoundHudButton(hudPauseRect, d, Ice, "II", 28, false);
+        hudPhoneRect = GlassUI.Rect("PhoneButton", safe, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-54f, 26f), new Vector2(d, d));
+        hudPhoneBg = MakeRoundHudButton(hudPhoneRect, d, Pink, "TEL", 22, true);
     }
 
     private static Image MakeRoundHudButton(RectTransform rt, float d, Color accent, string text, int fontSize, bool pill)

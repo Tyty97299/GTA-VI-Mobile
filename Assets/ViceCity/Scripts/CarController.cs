@@ -111,6 +111,8 @@ public class CarController : MonoBehaviour
         if (amount <= 0f || health <= 0f) return;
         health = Mathf.Max(0f, health - amount);
         LastDamageTime = Time.time;
+        // A car that just reached zero health blows up: pooled explosion effect (no Instantiate in play).
+        if (health <= 0f) WorldFxPool.Explosion(transform.position);
     }
 
     /// <summary>Restores the car to full condition (garage repair, respawn after a bust).</summary>

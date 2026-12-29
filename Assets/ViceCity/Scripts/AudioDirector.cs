@@ -19,13 +19,13 @@ public class AudioDirector : MonoBehaviour
     private const int FxRate = 22050;
 
     private AudioClip[] stations;
-    private AudioClip menuTheme, engineClip, sirenClip, rainClip, gunClip, gunHeavyClip, pickupClip, missionWinClip, missionFailClip, clickClip, thunderClip, splashClip;
+    private AudioClip menuTheme, engineClip, sirenClip, rainClip, gunClip, gunHeavyClip, pickupClip, missionWinClip, missionFailClip, clickClip, thunderClip, splashClip, hornClip;
 
-    private AudioSource menuSource, radioSource, engineSource, sirenSource, rainSource;
+    private AudioSource menuSource, radioSource, engineSource, sirenSource, rainSource, hornSource;
     private AudioSource[] pool;
     private int poolHead;
     private int station;
-    private float engineLevel, sirenLevel, rainLevel, radioLevel, menuLevel;
+    private float engineLevel, sirenLevel, rainLevel, radioLevel, menuLevel, hornLevel;
     private PlayerController player;
 
     private void Awake()
@@ -49,11 +49,13 @@ public class AudioDirector : MonoBehaviour
         engineSource = MakeSource("Engine", true, false);
         sirenSource = MakeSource("Siren", true, false);
         rainSource = MakeSource("Rain", true, false);
+        hornSource = MakeSource("Horn", true, false);
 
         menuSource.clip = menuTheme;
         engineSource.clip = engineClip;
         sirenSource.clip = sirenClip;
         rainSource.clip = rainClip;
+        hornSource.clip = hornClip;
 
         pool = new AudioSource[8];
         for (int i = 0; i < pool.Length; i++) pool[i] = MakeSource("OneShot" + i, false, false);
@@ -165,6 +167,17 @@ public class AudioDirector : MonoBehaviour
             else if (sirenLevel <= 0.004f && sirenSource.isPlaying) sirenSource.Stop();
         }
 
+        // Horn: held with the HORN button while driving.
+        bool hornOn = inCar && MobileTouchInput.Horn && GameFlow.GameplayInput;
+        if (hornOn && hornSource != null && !hornSource.isPlaying) hornSource.Play();
+        float hornTarget = hornOn ? fx * 0.30f : 0f;
+        hornLevel = Mathf.MoveTowards(hornLevel, hornTarget, dt * 10f);
+        if (hornSource != null)
+        {
+            hornSource.volume = hornLevel;
+            if (hornLevel <= 0.004f && hornSource.isPlaying) hornSource.Stop();
+        }
+
         // Rain loop.
         int weather = WorldAtmosphere.Instance != null ? WorldAtmosphere.Instance.Weather : 0;
         float rainTarget = playing && weather == 2 ? fx * 0.34f : 0f;
@@ -199,6 +212,23 @@ public class AudioDirector : MonoBehaviour
         clickClip = BuildClick();
         thunderClip = BuildThunder();
         splashClip = BuildSplash();
+        hornClip = BuildHorn();
+    }
+
+    private static AudioClip BuildHorn()
+    {
+        int rate = FxRate;
+        float dur = 0.5f;
+        int n = Mathf.RoundToInt(rate * dur);
+        var data = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float env = Mathf.Clamp01(t * 40f) * Mathf.Clamp01((dur - t) * 20f);
+            float s = Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 392f * t)) * 0.5f + Mathf.Sin(2f * Mathf.PI * 494f * t) * 0.5f;
+            data[i] = s * env * 0.35f;
+        }
+        return Make("Horn", data, rate);
     }
 
     private static AudioClip Make(string name, float[] data, int rate)

@@ -12,7 +12,7 @@ using UnityEngine.UI;
 public class MinimapHUD : MonoBehaviour
 {
     private const int TexW = 336, TexH = 768;
-    private const float WorldMinX = -350f, WorldMinZ = -580f, WorldW = 560f, WorldH = 1280f;
+    public const float WorldMinX = -350f, WorldMinZ = -580f, WorldW = 560f, WorldH = 1280f;
     private const float MapSize = 292f;          // diameter in canvas reference pixels
     private const float MapRadius = MapSize * 0.5f;
     private const int MaxBlips = 44;
@@ -34,6 +34,11 @@ public class MinimapHUD : MonoBehaviour
     private PlayerController player;
     private Camera cam;
     private Texture2D mapTex;
+    private float refreshTimer;
+
+    /// <summary>Shared city map texture (built once) for the full-screen map view.</summary>
+    public Texture2D MapTexture { get { if (mapTex == null) BuildMapTexture(); return mapTex; } }
+    public static MinimapHUD Instance { get; private set; }
     private readonly PoliceSpawner.UnitInfo[] unitBuffer = new PoliceSpawner.UnitInfo[12];
     private static readonly Color[] ShopColors =
     {
@@ -45,12 +50,14 @@ public class MinimapHUD : MonoBehaviour
 
     private void Awake()
     {
+        Instance = this;
         BuildMapTexture();
         BuildUI();
     }
 
     private void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         if (mapTex != null) Destroy(mapTex);
     }
 
@@ -191,12 +198,9 @@ public class MinimapHUD : MonoBehaviour
         nbg.sprite = GlassUI.Disc; nbg.type = Image.Type.Simple; nbg.color = new Color(0.05f, 0.08f, 0.17f, 0.92f); nbg.raycastTarget = false;
         northText = GlassUI.Text(nb, "N", "N", 20, new Color(1f, 0.45f, 0.62f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(36f, 26f), TextAnchor.MiddleCenter);
 
-        // Info pill under the map.
-        RectTransform pill = GlassUI.Rect("InfoPill", safe, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -(MapSize + 26f)), new Vector2(MapSize, 40f));
-        var pfill = pill.gameObject.AddComponent<Image>();
-        pfill.sprite = GlassUI.RoundFill; pfill.type = Image.Type.Sliced; pfill.color = new Color(0.04f, 0.06f, 0.14f, 0.66f); pfill.raycastTarget = false;
-        GlassUI.Image(pill, "PillStroke", GlassUI.RoundStroke, new Color(1f, 1f, 1f, 0.30f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MapSize, 40f));
-        infoText = GlassUI.Text(pill, "Info", "", 19, new Color(0.93f, 0.96f, 1f, 0.96f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(MapSize - 12f, 30f), TextAnchor.MiddleCenter);
+        // District name right under the round map (as in the reference HUD), with a smaller clock / weather line.
+        infoText = GlassUI.Text(safe, "District", "VICE BEACH", 25, Color.white, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(22f + MapSize * 0.5f, -(MapSize + 24f)), new Vector2(MapSize + 60f, 32f), TextAnchor.MiddleCenter);
+        GlassUI.Text(safe, "Clock", "", 18, new Color(1f, 0.84f, 0.42f, 0.95f), new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(22f + MapSize * 0.5f, -(MapSize + 56f)), new Vector2(MapSize + 60f, 24f), TextAnchor.MiddleCenter).name = "ClockText";
 
         canvas.enabled = false;
     }
@@ -241,11 +245,17 @@ public class MinimapHUD : MonoBehaviour
             infoTimer = 0.25f;
             WorldAtmosphere atmo = WorldAtmosphere.Instance;
             string district = atmo != null ? atmo.DistrictName(ppos) : "VICE CITY";
-            string clock = atmo != null ? atmo.ClockText : "";
-            string weather = atmo != null ? atmo.WeatherText : "";
-            infoText.text = district + "  -  " + clock + "  -  " + weather;
+            if (infoText.text != district) infoText.text = district;
+            if (clockText == null) clockText = canvas.transform.Find("SafeArea/ClockText") != null ? canvas.transform.Find("SafeArea/ClockText").GetComponent<Text>() : null;
+            if (clockText != null && atmo != null)
+            {
+                string line = atmo.ClockText + "  ·  " + atmo.WeatherText;
+                if (clockText.text != line) clockText.text = line;
+            }
         }
     }
+
+    private Text clockText;
 
     private void ApplySafe()
     {

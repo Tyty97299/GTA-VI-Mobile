@@ -59,6 +59,9 @@ public static class MobileTouchInput
     /// <summary>SWITCH button held on foot (the weapon system reacts when it goes from up to down).</summary>
     public static bool SwitchWeapon { get; internal set; }
 
+    /// <summary>HORN / NITRO button held while driving.</summary>
+    public static bool Horn { get; internal set; }
+
     private static Vector2 lookDelta;
     private static int jumpFrame = -1;
     private static int interactFrame = -1;
@@ -142,6 +145,7 @@ public static class MobileTouchInput
         Fire = false;
         Reload = false;
         SwitchWeapon = false;
+        Horn = false;
         lookDelta = Vector2.zero;
         jumpFrame = -1;
         interactFrame = -1;
@@ -250,6 +254,7 @@ public class MobileTouchControls : MonoBehaviour
     private TouchButton aimButton;
     private TouchButton reloadButton;
     private TouchButton switchButton;
+    private TouchButton hornButton;
     private Text editorHint;
 
     // Slot positions kept so the ENTER button can move between the car layout and the on-foot layout.
@@ -479,6 +484,7 @@ public class MobileTouchControls : MonoBehaviour
         RefreshButtonGeometry(aimButton);
         RefreshButtonGeometry(reloadButton);
         RefreshButtonGeometry(switchButton);
+        RefreshButtonGeometry(hornButton);
     }
 
     private void RefreshButtonGeometry(TouchButton b)
@@ -637,6 +643,7 @@ public class MobileTouchControls : MonoBehaviour
         CheckHit(aimButton, pos, ref best, ref bestDist);
         CheckHit(reloadButton, pos, ref best, ref bestDist);
         CheckHit(switchButton, pos, ref best, ref bestDist);
+        CheckHit(hornButton, pos, ref best, ref bestDist);
         return best;
     }
 
@@ -674,6 +681,7 @@ public class MobileTouchControls : MonoBehaviour
         if (aimButton != null) aimButton.pointerId = NoPointer;
         if (reloadButton != null) reloadButton.pointerId = NoPointer;
         if (switchButton != null) switchButton.pointerId = NoPointer;
+        if (hornButton != null) hornButton.pointerId = NoPointer;
     }
 
     // ---------------------------------------------------------------- mode / values / visuals
@@ -697,6 +705,7 @@ public class MobileTouchControls : MonoBehaviour
         SetButtonVisible(gasButton, driving);
         SetButtonVisible(brakeButton, driving);
         SetButtonVisible(handbrakeButton, driving);
+        SetButtonVisible(hornButton, driving);
         PlaceButton(carButton, driving ? carSlotPos : enterFootSlotPos);
     }
 
@@ -730,6 +739,7 @@ public class MobileTouchControls : MonoBehaviour
         ApplyButtonLayout(aimButton, anchor);
         ApplyButtonLayout(reloadButton, anchor);
         ApplyButtonLayout(switchButton, anchor);
+        ApplyButtonLayout(hornButton, anchor);
 
         Canvas.ForceUpdateCanvases();
         RefreshGeometry();
@@ -805,6 +815,7 @@ public class MobileTouchControls : MonoBehaviour
         MobileTouchInput.Fire = !driving && fireButton.pointerId != NoPointer;
         MobileTouchInput.Reload = !driving && reloadButton.pointerId != NoPointer;
         MobileTouchInput.SwitchWeapon = !driving && switchButton.pointerId != NoPointer;
+        MobileTouchInput.Horn = driving && hornButton.pointerId != NoPointer;
         MobileTouchInput.SuppressMouseLook = pointers.Count > 0;
     }
 
@@ -879,6 +890,7 @@ public class MobileTouchControls : MonoBehaviour
         UpdateButton(aimButton);
         UpdateButton(reloadButton);
         UpdateButton(switchButton);
+        UpdateButton(hornButton);
     }
 
     private void UpdateButton(TouchButton b)
@@ -895,14 +907,14 @@ public class MobileTouchControls : MonoBehaviour
         }
         else if (pressed)
         {
-            fill = new Color(b.accent.r, b.accent.g, b.accent.b, 0.94f);
-            ring = new Color(1f, 1f, 1f, 0.96f);
-            text = PressedText;
+            fill = new Color(b.accent.r, b.accent.g, b.accent.b, 0.90f);
+            ring = new Color(1f, 1f, 1f, 0.98f);
+            text = Color.white;
         }
         else
         {
             fill = FillColor;
-            ring = new Color(b.accent.r, b.accent.g, b.accent.b, 0.88f);
+            ring = new Color(1f, 1f, 1f, 0.72f);
             text = TextColor;
         }
 
@@ -969,30 +981,36 @@ public class MobileTouchControls : MonoBehaviour
         joystickLabel = CreateLabel(joystickRoot, "JoystickLabel", "MOVE", 26, new Color(1f, 1f, 1f, 0.78f),
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(280f, 38f));
 
-        // ---- right-hand action buttons (anchored to the bottom-right safe corner)
+        // ---- right-hand action cluster (anchored to the bottom-right safe corner), laid out like the reference HUD.
+        // Bottom row (driving): HORN / NITRO, BRAKE / REVERSE, ACCELERATE. Above: CAMERA slot (FIRE on foot),
+        // SHOOT / FIRE, HANDBRAKE, ENTER / EXIT VEHICLE.
         Vector2 br = new Vector2(1f, 0f);
-        Vector2 mainSlot = new Vector2(-(Margin + MainSlotDiameter * 0.5f), Margin + MainSlotDiameter * 0.5f);
-        Vector2 carSlot = new Vector2(mainSlot.x, Margin + MainSlotDiameter + ButtonGap + CarButtonDiameter * 0.5f);
-        Vector2 brakeSlot = new Vector2(-(Margin + MainSlotDiameter + ButtonGap + BrakeDiameter * 0.5f), Margin + BrakeDiameter * 0.5f);
-        Vector2 handbrakeSlot = new Vector2(brakeSlot.x, Margin + BrakeDiameter + ButtonGap + HandbrakeDiameter * 0.5f);
-        // On foot: FIRE (bottom-right), AIM left of it, SWITCH left of AIM, RELOAD above AIM,
-        // JUMP above FIRE and ENTER above JUMP. In the car: GAS / BRAKE / HAND BRAKE and EXIT above GAS.
-        Vector2 switchSlot = new Vector2(-(Margin + MainSlotDiameter + ButtonGap + BrakeDiameter + ButtonGap + HandbrakeDiameter * 0.5f), Margin + HandbrakeDiameter * 0.5f);
-        Vector2 enterSlot = new Vector2(carSlot.x, carSlot.y + CarButtonDiameter + ButtonGap);
+        float gasD = 216f, brakeD = 176f, smallD = 150f, carD = 156f;
+        Vector2 mainSlot = new Vector2(-(Margin + gasD * 0.5f), Margin + gasD * 0.5f);
+        Vector2 brakeSlot = new Vector2(-(Margin + gasD + ButtonGap + brakeD * 0.5f), Margin + brakeD * 0.5f);
+        Vector2 switchSlot = new Vector2(-(Margin + gasD + ButtonGap + brakeD + 16f + smallD * 0.5f), Margin + smallD * 0.5f);
+        Vector2 carSlot = new Vector2(mainSlot.x, Margin + gasD + ButtonGap + carD * 0.5f);
+        Vector2 handbrakeSlot = new Vector2(brakeSlot.x, Margin + brakeD + ButtonGap + smallD * 0.5f);
+        Vector2 enterSlot = new Vector2(mainSlot.x, carSlot.y + carD + ButtonGap + carD * 0.5f);
+        // On foot: SHOOT / FIRE big at the bottom, AIM above-left, RELOAD further left, JUMP right of FIRE,
+        // WEAPON WHEEL left of JUMP, SPRINT by pushing the stick and a small JUMP icon in the corner.
+        Vector2 jumpSlot = brakeSlot;                 // on foot: JUMP sits left of SHOOT / FIRE
+        Vector2 footEnterSlot = new Vector2(switchSlot.x - (smallD + 16f), switchSlot.y + 34f);
 
         mainSlotPos = mainSlot;
         carSlotPos = carSlot;
-        enterFootSlotPos = enterSlot;
+        enterFootSlotPos = footEnterSlot;
 
-        jumpButton = CreateButton("JumpButton", br, carSlot, CarButtonDiameter, "JUMP", AccentJump, 34);
-        gasButton = CreateButton("GasButton", br, mainSlot, MainSlotDiameter, "GAS", AccentGas, 46);
-        carButton = CreateButton("CarButton", br, enterSlot, CarButtonDiameter, "ENTER", AccentCar, 34);
-        brakeButton = CreateButton("BrakeButton", br, brakeSlot, BrakeDiameter, "BRAKE\n<size=19>REVERSE</size>", AccentBrake, 36);
-        handbrakeButton = CreateButton("HandbrakeButton", br, handbrakeSlot, HandbrakeDiameter, "HAND\nBRAKE", AccentHandbrake, 29);
-        fireButton = CreateButton("FireButton", br, mainSlot, MainSlotDiameter, "FIRE", AccentFire, 44);
-        aimButton = CreateButton("AimButton", br, brakeSlot, BrakeDiameter, "AIM", AccentAim, 38);
-        reloadButton = CreateButton("ReloadButton", br, handbrakeSlot, HandbrakeDiameter, "RELOAD", AccentReload, 28);
-        switchButton = CreateButton("SwitchButton", br, switchSlot, HandbrakeDiameter, "SWITCH", AccentSwitch, 27);
+        jumpButton = CreateButton("JumpButton", br, jumpSlot, brakeD, "JUMP", AccentJump, 32);
+        gasButton = CreateButton("GasButton", br, mainSlot, gasD, "ACCELERATE", AccentGas, 32);
+        carButton = CreateButton("CarButton", br, enterSlot, carD, "ENTER / EXIT\n<size=15>VEHICLE</size>", AccentCar, 26);
+        brakeButton = CreateButton("BrakeButton", br, brakeSlot, brakeD, "BRAKE\n<size=17>REVERSE</size>", AccentBrake, 32);
+        handbrakeButton = CreateButton("HandbrakeButton", br, handbrakeSlot, smallD, "HANDBRAKE", AccentHandbrake, 24);
+        fireButton = CreateButton("FireButton", br, mainSlot, gasD, "SHOOT / FIRE", AccentFire, 32);
+        aimButton = CreateButton("AimButton", br, handbrakeSlot, smallD, "AIM", AccentAim, 30);
+        reloadButton = CreateButton("ReloadButton", br, switchSlot, smallD, "RELOAD", AccentReload, 26);
+        switchButton = CreateButton("SwitchButton", br, enterSlot, carD, "WEAPON\nWHEEL", AccentSwitch, 24);
+        hornButton = CreateButton("HornButton", br, switchSlot, smallD, "HORN\n<size=15>NITRO</size>", AccentJump, 28);
 
         SetButtonVisible(gasButton, false);
         SetButtonVisible(brakeButton, false);
@@ -1001,10 +1019,11 @@ public class MobileTouchControls : MonoBehaviour
         SetButtonVisible(aimButton, false);
         SetButtonVisible(reloadButton, false);
         SetButtonVisible(switchButton, false);
+        SetButtonVisible(hornButton, false);
 
-        editorHint = CreateLabel(safeArea, "EditorHint", "TOUCH CONTROLS TEST  -  F2 TOGGLES  -  MOUSE EMULATES FINGER  -  ON FOOT: RMB AIM  F FIRE  R RELOAD  Q SWITCH", 22, new Color(1f, 1f, 1f, 0.72f),
-            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(1500f, 36f));
-        editorHint.alignment = TextAnchor.UpperLeft;
+        editorHint = CreateLabel(safeArea, "EditorHint", "TOUCH CONTROLS TEST  -  F2 TOGGLES  -  MOUSE EMULATES FINGER  -  ON FOOT: RMB AIM  F FIRE  R RELOAD  Q SWITCH", 20, new Color(1f, 1f, 1f, 0.62f),
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(1500f, 30f));
+        editorHint.alignment = TextAnchor.LowerCenter;
     }
 
     private TouchButton CreateButton(string name, Vector2 anchor, Vector2 anchoredPos, float diameter, string text, Color accent, int fontSize)
@@ -1016,7 +1035,10 @@ public class MobileTouchControls : MonoBehaviour
         b.slotOffset = new Vector2(Mathf.Abs(anchoredPos.x), anchoredPos.y);
         b.root = CreateRect(name, safeArea, anchor, anchoredPos, diameter);
         b.fill = CreateImage(b.root, "Fill", circleFill, FillColor);
-        b.ring = CreateImage(b.root, "Ring", circleRing, new Color(accent.r, accent.g, accent.b, 0.88f));
+        // Glass look like the reference HUD: dark translucent disc with a thin bright white ring and a soft accent edge.
+        b.ring = CreateImage(b.root, "Ring", circleRing, new Color(1f, 1f, 1f, 0.72f));
+        var accentRing = CreateImage(b.root, "AccentRing", circleRing, new Color(accent.r, accent.g, accent.b, 0.35f));
+        accentRing.rectTransform.localScale = Vector3.one * 0.93f;
         b.label = CreateLabel(b.root, "Label", text, fontSize, TextColor, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
         var lrt = (RectTransform)b.label.transform;
         float pad = diameter * 0.12f;

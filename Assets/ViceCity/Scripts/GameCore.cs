@@ -8,7 +8,7 @@ using UnityEngine.Rendering.Universal;
 public static class GameSettings
 {
     public const int MinQuality = 0, MaxQuality = 2;
-    public static readonly string[] QualityNames = { "PERFORMANCE", "BALANCED", "HIGH" };
+    public static readonly string[] QualityNames = { "60 FPS PERFORMANCE", "60 FPS BALANCED", "30 FPS HIGH FIDELITY" };
     public static readonly string[] LayoutNames = { "RIGHT-HANDED (STICK LEFT)", "LEFT-HANDED (STICK RIGHT)" };
 
     public static int Quality { get; private set; }
@@ -19,6 +19,7 @@ public static class GameSettings
     public static bool InvertLook { get; private set; }
     public static float LookSensitivity { get; private set; }
     public static bool RadioOn { get; private set; }
+    public static bool PerfOverlay { get; private set; }
 
     /// <summary>Goes up on every change so listeners (touch layout, audio, minimap) can refresh.</summary>
     public static int Version { get; private set; }
@@ -37,6 +38,7 @@ public static class GameSettings
         InvertLook = PlayerPrefs.GetInt("gtavi.set.invertlook", 0) == 1;
         LookSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("gtavi.set.looksens", 1f), 0.5f, 1.6f);
         RadioOn = PlayerPrefs.GetInt("gtavi.set.radio", 1) == 1;
+        PerfOverlay = PlayerPrefs.GetInt("gtavi.set.perfoverlay", 0) == 1;
         Apply();
     }
 
@@ -50,6 +52,7 @@ public static class GameSettings
         PlayerPrefs.SetInt("gtavi.set.invertlook", InvertLook ? 1 : 0);
         PlayerPrefs.SetFloat("gtavi.set.looksens", LookSensitivity);
         PlayerPrefs.SetInt("gtavi.set.radio", RadioOn ? 1 : 0);
+        PlayerPrefs.SetInt("gtavi.set.perfoverlay", PerfOverlay ? 1 : 0);
         PlayerPrefs.Save();
     }
 
@@ -64,6 +67,7 @@ public static class GameSettings
     public static void ToggleInvertLook() { EnsureLoaded(); InvertLook = !InvertLook; Bump(); }
     public static void SetLookSensitivity(float v) { EnsureLoaded(); v = Mathf.Clamp(Mathf.Round(v * 10f) / 10f, 0.5f, 1.6f); if (Mathf.Approximately(v, LookSensitivity)) return; LookSensitivity = v; Bump(); }
     public static void ToggleRadio() { EnsureLoaded(); RadioOn = !RadioOn; Bump(); }
+    public static void TogglePerfOverlay() { EnsureLoaded(); PerfOverlay = !PerfOverlay; Bump(); }
     public static void SetRadioOn(bool on) { EnsureLoaded(); if (on == RadioOn) return; RadioOn = on; Bump(); }
 
     /// <summary>Applies the quality tier to the active URP asset and the quality settings.</summary>
@@ -84,6 +88,11 @@ public static class GameSettings
         }
         QualitySettings.shadowDistance = shadowDist;
         QualitySettings.lodBias = lod;
+
+        // 60 fps modes target 60; the high-fidelity mode targets 30 for more visual detail (shadow range, LOD bias, MSAA).
+        int targetFps = Quality >= 2 ? 30 : 60;
+        if (Application.targetFrameRate != targetFps) Application.targetFrameRate = targetFps;
+        if (PerfDirector.Instance != null) PerfDirector.Instance.ApplyMode();
     }
 }
 
@@ -408,6 +417,10 @@ public static class GameBootstrap
         Ensure<MinimapHUD>("Minimap HUD");
         Ensure<GaragePanel>("Garage Panel");
         Ensure<MenuSystem>("Menu System");
+        TickManager.Ensure();
+        PerfStats.Reset();
+        if (UnityEngine.Object.FindAnyObjectByType<PerfDirector>() == null) new GameObject("Perf Director").AddComponent<PerfDirector>();
+        if (UnityEngine.Object.FindAnyObjectByType<PerfOverlay>() == null) new GameObject("Perf Overlay").AddComponent<PerfOverlay>();
 
         GameFlow.BeginAtMenu();
     }

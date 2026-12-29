@@ -6,7 +6,7 @@ GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under
 
 `Assets/ViceCity/Editor/iPhoneBuildSetup.cs` (menu `ViceCity > iOS > ...`) applies these settings. It writes absolute values only, so you can run it again and again:
 
-- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.3.0`, build number `4`.
+- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.3.1`, build number `5`.
 - iPhone only (the touch UI is laid out for iPhone landscape), device SDK (arm64), IL2CPP, linear colour space. Metal is the only graphics API: Unity 6000.7 has no OpenGL ES for iOS, and the script sets the iOS graphics API list to Metal (`m_APIs: 10000000i`). After an export Unity ticks "Auto Graphics API" for iOS again; the result is still Metal only.
 - Orientation: landscape left and right only. Full screen on.
 - App icon `Assets/ViceCity/Branding/AppIcon_1024.png` (pink/teal sunset, palm silhouette, RGB, no alpha) on every iPhone icon slot.
@@ -16,7 +16,14 @@ GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under
 - Default texture compression for iOS: ASTC.
 - XR/VR: the project has no XR plug-in package or XR loader. 360 stereo capture is off, ARKit is not required, and URP strips XR shader variants (`m_PrefilterXRKeywords`). The built-in `com.unity.modules.xr` engine module stays; removing it is not needed and can break packages.
 
-`Assets/ViceCity/Scripts/MobilePerformance.cs` sets `QualitySettings.vSyncCount = 0` and `Application.targetFrameRate = 60` before the scene loads. It runs on phones only; desktop and Editor play mode are not changed.
+`Assets/ViceCity/Scripts/MobilePerformance.cs` sets `QualitySettings.vSyncCount = 0` and `Application.targetFrameRate = 60` before the scene loads. It runs on phones only; desktop and Editor play mode are not changed. It also resets the dynamic-resolution scale to 1.0 at boot.
+
+## Performance in v0.3.1
+
+- Graphics quality modes (Settings > Graphics, or `GameSettings.SetQuality`): `60 FPS PERFORMANCE`, `60 FPS BALANCED` (default on phone), `30 FPS HIGH FIDELITY` (targets 30 fps, longer shadows, higher LOD bias, MSAA on desktop).
+- Dynamic resolution (`Assets/ViceCity/Scripts/PerfManager.cs`, `PerfDirector`): driven by the measured rolling frame time, the GPU load estimate and the effect load (rain, explosions, dense traffic) — not by wanted level. It steps the render scale down (to 0.60 / 0.65 / 0.72 per mode) and back up when the frame time recovers.
+- Baked occlusion culling (`Assets/Scenes/ViceCity/OcclusionCullingData.asset`), static batching, LOD groups on scene props and all traffic/street-prop prefabs (`Assets/ViceCity/Meshes/LOD`, made by `ViceCityPerfSetup.ApplyAll`), GPU Resident Drawer and GPU occlusion culling in the URP assets (Forward+ renderer), plus pooling for bullets, shell casings, sparks, particles, explosions, floating money popups, traffic and peds, and one shared slow-tick manager.
+- Settings > Performance Overlay shows FPS, frame time, worst frame, GC alloc per frame, draw calls, triangles, render scale and effect load.
 
 ## Launch crash fix in v0.2.1
 

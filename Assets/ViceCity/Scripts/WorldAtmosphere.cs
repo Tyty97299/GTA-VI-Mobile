@@ -135,7 +135,10 @@ public class WorldAtmosphere : MonoBehaviour
             var r = ocean.GetComponent<Renderer>();
             if (r != null && r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name == "ViceCity/Water")
             {
-                waterMat = r.sharedMaterial;
+                // v0.3.1: runtime copy so the day/night tint never edits the shared M_Water asset in the Editor.
+                waterMat = new Material(r.sharedMaterial);
+                waterMat.name = "RT_Water";
+                r.sharedMaterial = waterMat;
                 waterDeep = waterMat.HasProperty("_DeepColor") ? waterMat.GetColor("_DeepColor") : new Color(0.01f, 0.04f, 0.1f);
                 waterShallow = waterMat.HasProperty("_ShallowColor") ? waterMat.GetColor("_ShallowColor") : new Color(0.03f, 0.3f, 0.3f);
                 waterSky = waterMat.HasProperty("_SkyTint") ? waterMat.GetColor("_SkyTint") : new Color(1f, 0.5f, 0.25f);
