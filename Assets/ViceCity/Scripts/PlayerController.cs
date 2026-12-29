@@ -98,6 +98,9 @@ public class PlayerController : MonoBehaviour
     {
         if (inCar)
         {
+            // Keep the player transform on the car while driving, so every system that reads
+            // player.transform.position (traffic, peds, police, markers) follows the car on the big map.
+            if (car != null) transform.position = car.transform.position;
             nearestCar = null;
             nearestEnterable = null;
             CurrentSpeed = 0f;

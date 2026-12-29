@@ -1252,19 +1252,22 @@ public static partial class ViceCityBuilder
 
         // ---- sports car (body + wheel from g_sportscar.py)
         var carGo = new GameObject("SportsCar");
-        carGo.transform.position = new Vector3(6.0f, 0.02f, -76f);   // parked at the kerb, clear of the traffic lane
+        carGo.transform.position = new Vector3(6.0f, 0.03f, -76f);   // parked at the kerb, clear of the traffic lane
         carGo.transform.rotation = Quaternion.identity; // car +Z points east along the boulevard
         var rb = carGo.AddComponent<Rigidbody>();
         rb.mass = 1100f;
         rb.linearDamping = 0.05f;
         rb.angularDamping = 0.5f;
-        rb.useGravity = true;
+        // Fixed road height like the traffic and police cars: the box bottom (0.03 m above the road)
+        // clears the lane paint strips (1.2-1.4 cm) that are part of the road mesh collider. With gravity
+        // on, the box settles to road level and the paint bars catch its edge and stop the car dead.
+        rb.useGravity = false;
         rb.isKinematic = true;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+        rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ | RigidbodyConstraints.FreezePositionY;
         var box = carGo.AddComponent<BoxCollider>();
-        box.center = new Vector3(0f, 0.62f, 0f);
+        box.center = new Vector3(0f, 0.655f, 0f);
         box.size = new Vector3(1.92f, 1.25f, 4.6f);
         var carFriction = new PhysicsMaterial("CarSlippery")
         {
