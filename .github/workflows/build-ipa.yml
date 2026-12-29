@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       version: ${{ steps.meta.outputs.version }}
+      build_number: ${{ steps.meta.outputs.build }}
       ipa_name: ${{ steps.meta.outputs.ipa_name }}
       ipa_bytes: ${{ steps.package.outputs.ipa_bytes }}
     steps:
@@ -51,10 +52,22 @@ jobs:
             echo "::error::Bundle id $BUNDLE_ID was not found in ProjectSettings/ProjectSettings.asset"
             exit 1
           fi
+          BUILD=$(python3 - <<'PY'
+          import pathlib, re
+          text = pathlib.Path("ProjectSettings/ProjectSettings.asset").read_text(encoding="utf-8", errors="replace")
+          match = re.search(r"^\s*buildNumber:\s*\n(?:\s+\w+:\s*\S+\s*\n)*?\s*iPhone:\s*(\d+)\s*$", text, re.M)
+          print(match.group(1).strip() if match else "")
+          PY
+          )
+          if [ -z "$BUILD" ]; then
+            echo "::error::The iPhone build number was not found in ProjectSettings/ProjectSettings.asset"
+            exit 1
+          fi
           IPA_NAME="GTAVIMobile_v${VERSION}.ipa"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
           echo "ipa_name=$IPA_NAME" >> "$GITHUB_OUTPUT"
-          echo "App version: $VERSION"
+          echo "App version: $VERSION (build $BUILD)"
           echo "IPA name: $IPA_NAME"
 
       # Unity runs only on the owner's Windows PC now. The exported Xcode project is attached to a
@@ -172,6 +185,18 @@ jobs:
           ls -la Builds/iOS
           echo "Xcode project extracted to Builds/iOS from release ${{ steps.xcode_project.outputs.tag }}."
 
+      # The v0.2.0 export (xcode-project-2026-12-28-0-2-0) has a broken BuildingSpot component in
+      # Data/level0 (header only, no fields), so the built app crashes right after the Unity splash.
+      # This step repairs that object and the two inline MonoScript objects in place.
+      - name: Patch the level0 scene data (v0.2.1 launch crash fix)
+        run: |
+          set -euo pipefail
+          if [ ! -f Builds/iOS/Data/level0 ]; then
+            echo "::error::Builds/iOS/Data/level0 is missing after unzipping the release asset."
+            exit 1
+          fi
+          python3 Tools/patch-ios-level0.py Builds/iOS/Data/level0
+
       - name: Select Xcode 26
         run: |
           set -euo pipefail
@@ -244,6 +269,10 @@ jobs:
             echo "::error::The built app bundle id $APP_BUNDLE does not match $BUNDLE_ID"
             exit 1
           fi
+          if ! cmp -s "Builds/iOS/Data/level0" "$APP_PATH/Data/level0"; then
+            echo "::error::Data/level0 in the built app is not the patched level0 from Builds/iOS/Data. The launch crash fix did not reach the app bundle."
+            exit 1
+          fi
           rm -rf Payload "$IPA_NAME"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
@@ -295,7 +324,7 @@ jobs:
             Unsigned GTA VI Mobile ${{ needs.build.outputs.version }} for iPhone (iOS 16.0 or later).
 
             - Built by GitHub Actions on a `macos-15-intel` runner from commit `${{ github.sha }}`.
-            - Bundle id: `com.tyty97299.gtavimobile`. Bundle version: `${{ needs.build.outputs.version }}`. Build number: `1`.
+            - Bundle id: `com.tyty97299.gtavimobile`. Bundle version: `${{ needs.build.outputs.version }}`. Build number: `${{ needs.build.outputs.build_number }}`.
             - The app is not signed and has no provisioning profile. Install it with LiveContainer or another sideload tool that signs with your own Apple ID.
             - IPA size: ${{ needs.build.outputs.ipa_bytes }} bytes.
           files: dist/${{ needs.build.outputs.ipa_name }}

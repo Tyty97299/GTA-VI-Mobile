@@ -6,7 +6,7 @@ GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under
 
 `Assets/ViceCity/Editor/iPhoneBuildSetup.cs` (menu `ViceCity > iOS > ...`) applies these settings. It writes absolute values only, so you can run it again and again:
 
-- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.2.0`, build number `2`.
+- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.2.1`, build number `3`.
 - iPhone only (the touch UI is laid out for iPhone landscape), device SDK (arm64), IL2CPP, linear colour space. Metal is the only graphics API: Unity 6000.7 has no OpenGL ES for iOS, and the script sets the iOS graphics API list to Metal (`m_APIs: 10000000i`). After an export Unity ticks "Auto Graphics API" for iOS again; the result is still Metal only.
 - Orientation: landscape left and right only. Full screen on.
 - App icon `Assets/ViceCity/Branding/AppIcon_1024.png` (pink/teal sunset, palm silhouette, RGB, no alpha) on every iPhone icon slot.
@@ -17,6 +17,13 @@ GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under
 - XR/VR: the project has no XR plug-in package or XR loader. 360 stereo capture is off, ARKit is not required, and URP strips XR shader variants (`m_PrefilterXRKeywords`). The built-in `com.unity.modules.xr` engine module stays; removing it is not needed and can break packages.
 
 `Assets/ViceCity/Scripts/MobilePerformance.cs` sets `QualitySettings.vSyncCount = 0` and `Application.targetFrameRate = 60` before the scene loads. It runs on phones only; desktop and Editor play mode are not changed.
+
+## Launch crash fix in v0.2.1
+
+The v0.2.0 Xcode export (`xcode-project-2026-12-28-0-2-0`) crashes about half a second after the Unity splash on iPhone. The exported `Data/level0` has a BuildingSpot component on the Market checkout counter with a 32 byte header only, and the two MonoScript objects stored inside that file have an empty name. `BuildingSpot` and `TrafficSignalNetwork` were the second MonoBehaviour in `EnterableBuilding.cs` and `TrafficSignal.cs`; Unity needs each MonoBehaviour class in its own file with the same name.
+
+- `BuildingSpot` now lives in `Assets/ViceCity/Scripts/BuildingSpot.cs`, `TrafficSignalNetwork` in `Assets/ViceCity/Scripts/TrafficSignalNetwork.cs` (new `.meta` files with new GUIDs). `Tools/fix-scene-scripts.py` rewrites the references in `Assets/Scenes/ViceCity.unity`; the workflow `.github/workflows/fix-scene-scripts.yml` commits that change on push.
+- For the iOS build, the workflow step `Patch the level0 scene data (v0.2.1 launch crash fix)` runs `Tools/patch-ios-level0.py` on `Builds/iOS/Data/level0` after it unzips the release. The script repairs the Market spot (fields: building = B_Market, Shop, `SHOP`, `use the checkout counter`, radius 2.2) and the two MonoScript names, and does nothing when a newer export from the fixed scene is used.
 
 ## iOS Build Support module
 
