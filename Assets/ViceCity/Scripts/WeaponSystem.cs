@@ -25,28 +25,53 @@ public class WeaponSystem : MonoBehaviour
         public float aimMaxAngle;
         public float recoilPitch;
         public float recoilYaw;
+        public int pellets;
+        public int price;
+        public string desc;
     }
 
     private static readonly WeaponDef[] Weapons =
     {
         new WeaponDef
         {
-            name = "PISTOL", magSize = 12, damage = 28f, fireInterval = 0.22f, reloadTime = 1.1f,
+            name = "PISTOL", desc = "Reliable sidearm. 12 rounds", price = 0, pellets = 1,
+            magSize = 12, damage = 28f, fireInterval = 0.22f, reloadTime = 1.1f,
             spreadDeg = 0.55f, bloomPerShot = 0.45f, maxBloom = 2.4f, range = 55f,
             aimRange = 30f, aimMaxAngle = 32f, recoilPitch = 1.5f, recoilYaw = 0.5f
         },
         new WeaponDef
         {
-            name = "RIFLE", magSize = 30, damage = 16f, fireInterval = 0.11f, reloadTime = 1.8f,
+            name = "RIFLE", desc = "Automatic rifle. 30 rounds, long range", price = 600, pellets = 1,
+            magSize = 30, damage = 16f, fireInterval = 0.11f, reloadTime = 1.8f,
             spreadDeg = 0.75f, bloomPerShot = 0.30f, maxBloom = 2.6f, range = 85f,
             aimRange = 46f, aimMaxAngle = 26f, recoilPitch = 0.75f, recoilYaw = 0.4f
+        },
+        new WeaponDef
+        {
+            name = "SMG", desc = "Very fast fire. 36 rounds", price = 450, pellets = 1,
+            magSize = 36, damage = 20f, fireInterval = 0.075f, reloadTime = 1.5f,
+            spreadDeg = 1.1f, bloomPerShot = 0.26f, maxBloom = 3.2f, range = 55f,
+            aimRange = 32f, aimMaxAngle = 30f, recoilPitch = 0.55f, recoilYaw = 0.6f
+        },
+        new WeaponDef
+        {
+            name = "SHOTGUN", desc = "7 pellets per shot. Close range", price = 750, pellets = 7,
+            magSize = 6, damage = 15f, fireInterval = 0.85f, reloadTime = 2.0f,
+            spreadDeg = 5.5f, bloomPerShot = 0.4f, maxBloom = 2.0f, range = 30f,
+            aimRange = 24f, aimMaxAngle = 34f, recoilPitch = 3.0f, recoilYaw = 0.9f
         }
     };
 
+    public const string OwnedKey = "gtavi.weapons";
     public static WeaponSystem Instance { get; private set; }
 
+    public static int WeaponCount => Weapons.Length;
+    public static string WeaponName(int index) { return index >= 0 && index < Weapons.Length ? Weapons[index].name : ""; }
+    public static string WeaponDesc(int index) { return index >= 0 && index < Weapons.Length ? Weapons[index].desc : ""; }
+    public static int WeaponPrice(int index) { return index >= 0 && index < Weapons.Length ? Weapons[index].price : 0; }
+
     // ---- public read-only values for a later HUD and sound
-    /// <summary>0 = pistol, 1 = rifle.</summary>
+    /// <summary>0 = pistol, 1 = rifle, 2 = SMG, 3 = shotgun.</summary>
     public int CurrentWeaponIndex => current;
     public string CurrentWeaponName => Weapons[current].name;
     public int CurrentAmmo => ammo[current];
@@ -72,6 +97,7 @@ public class WeaponSystem : MonoBehaviour
     private Collider playerCollider;
 
     private readonly int[] ammo = new int[Weapons.Length];
+    private readonly bool[] owned = new bool[Weapons.Length];
     private int current;
 
     private TargetDummy lockedTarget;
@@ -123,6 +149,7 @@ public class WeaponSystem : MonoBehaviour
 
         for (int i = 0; i < Weapons.Length; i++) ammo[i] = Weapons[i].magSize;
         current = 0;
+        LoadOwned();
 
         BuildEffects();
         BuildGuns();
@@ -143,7 +170,7 @@ public class WeaponSystem : MonoBehaviour
         if (followCam == null) followCam = player.followCam;
 
         // No shooting in a car, and no shooting while the touch menu is off.
-        bool canUse = !player.InCar && MobileTouchInput.Active;
+        bool canUse = !player.InCar && MobileTouchInput.Active && !ShopMenuUI.IsOpen;
         if (!canUse)
         {
             if (poseActive || aiming || reloading || lockedTarget != null) ClearCombat();
@@ -166,7 +193,9 @@ public class WeaponSystem : MonoBehaviour
 
         if (kb != null && kb.digit1Key.wasPressedThisFrame) SwitchTo(0);
         else if (kb != null && kb.digit2Key.wasPressedThisFrame) SwitchTo(1);
-        else if (switchTap) SwitchTo((current + 1) % Weapons.Length);
+        else if (kb != null && kb.digit3Key.wasPressedThisFrame) SwitchTo(2);
+        else if (kb != null && kb.digit4Key.wasPressedThisFrame) SwitchTo(3);
+        else if (switchTap) SwitchToNextOwned();
 
         WeaponDef w = Weapons[current];
 
@@ -239,9 +268,47 @@ public class WeaponSystem : MonoBehaviour
 
     // ---------------------------------------------------------------- control helpers
 
-    public void SwitchTo(int index)
+    public bool IsOwned(int index) { return index >= 0 && index < owned.Length && owned[index]; }
+
+    /// <summary>Gives the weapon (after a purchase) and switches to it.</summary>
+    public void OwnWeapon(int index)
     {
-        if (index < 0 || index >= Weapons.Length || index == current) return;
+        if (index < 0 || index >= Weapons.Length) return;
+        owned[index] = true;
+        SaveOwned();
+        SwitchTo(index);
+    }
+
+    private void LoadOwned()
+    {
+        int mask = PlayerPrefs.GetInt(OwnedKey, 1);
+        for (int i = 0; i < owned.Length; i++) owned[i] = i == 0 || ((mask >> i) & 1) == 1;
+        if (!owned[current]) current = 0;
+    }
+
+    private void SaveOwned()
+    {
+        int mask = 0;
+        for (int i = 0; i < owned.Length; i++) if (owned[i]) mask |= 1 << i;
+        PlayerPrefs.SetInt(OwnedKey, mask);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>Test helper: back to the starting pistol only.</summary>
+    public void ResetOwnedWeapons()
+    {
+        for (int i = 0; i < owned.Length; i++) { owned[i] = i == 0; ammo[i] = Weapons[i].magSize; }
+        SaveOwned();
+        current = 0;
+        reloading = false;
+        RefreshGunVisibility();
+    }
+
+    /// <summary>Switches to a gun the player owns. Returns false when it is not owned.</summary>
+    public bool SwitchTo(int index)
+    {
+        if (index < 0 || index >= Weapons.Length || !owned[index]) return false;
+        if (index == current) return true;
         current = index;
         reloading = false;
         reloadTimer = 0f;
@@ -250,6 +317,17 @@ public class WeaponSystem : MonoBehaviour
         nextFireTime = Time.time + 0.2f;
         weaponSwitches++;
         RefreshGunVisibility();
+        return true;
+    }
+
+    /// <summary>Q / SWITCH button: cycles only through the guns the player owns.</summary>
+    public void SwitchToNextOwned()
+    {
+        for (int step = 1; step < Weapons.Length; step++)
+        {
+            int idx = (current + step) % Weapons.Length;
+            if (owned[idx]) { SwitchTo(idx); return; }
+        }
     }
 
     private void StartReload()
@@ -366,58 +444,63 @@ public class WeaponSystem : MonoBehaviour
         Vector3 target = targetPoint;
         if (!locked) CameraCentreAimPoint(camPos, camFwd, w.range, out target);
 
-        Vector3 dir = target - muzzlePos;
-        if (dir.sqrMagnitude < 0.04f) dir = camFwd;
-        else dir.Normalize();
+        Vector3 baseDir = target - muzzlePos;
+        if (baseDir.sqrMagnitude < 0.04f) baseDir = camFwd;
+        else baseDir.Normalize();
 
-        // Short spread cone plus bloom from sustained fire.
-        float spread = w.spreadDeg + bloom + (locked ? -0.15f : 0.5f);
-        if (spread < 0.05f) spread = 0.05f;
-        float ang = Random.value * Mathf.PI * 2f;
-        float rad = Mathf.Sqrt(Random.value) * spread * Mathf.Deg2Rad;
-        Vector3 right = Vector3.Cross(Vector3.up, dir);
-        if (right.sqrMagnitude < 0.0001f) right = Vector3.right;
-        else right.Normalize();
-        Vector3 up = Vector3.Cross(dir, right);
-        dir = (dir + right * (Mathf.Cos(ang) * Mathf.Tan(rad)) + up * (Mathf.Sin(ang) * Mathf.Tan(rad))).normalized;
-
-        // Hitscan bullet.
-        Vector3 end = muzzlePos + dir * w.range;
-        Vector3 normal = -dir;
-        bool hitSomething = false;
-        float best = w.range;
-        RaycastHit bestHit = default;
-
-        int count = Physics.RaycastNonAlloc(muzzlePos, dir, hitBuffer, w.range, ~0, QueryTriggerInteraction.Ignore);
-        for (int i = 0; i < count; i++)
+        int pellets = Mathf.Max(1, w.pellets);
+        for (int p = 0; p < pellets; p++)
         {
-            RaycastHit h = hitBuffer[i];
-            Collider c = h.collider;
-            if (c == null || c.isTrigger) continue;
-            if (c == playerCollider || (player != null && c.transform.IsChildOf(player.transform))) continue;
-            if (h.distance < best)
+            // Short spread cone plus bloom from sustained fire.
+            float spread = w.spreadDeg + bloom + (locked ? -0.15f : 0.5f);
+            if (spread < 0.05f) spread = 0.05f;
+            float ang = Random.value * Mathf.PI * 2f;
+            float rad = Mathf.Sqrt(Random.value) * spread * Mathf.Deg2Rad;
+            Vector3 right = Vector3.Cross(Vector3.up, baseDir);
+            if (right.sqrMagnitude < 0.0001f) right = Vector3.right;
+            else right.Normalize();
+            Vector3 up = Vector3.Cross(baseDir, right);
+            Vector3 dir = (baseDir + right * (Mathf.Cos(ang) * Mathf.Tan(rad)) + up * (Mathf.Sin(ang) * Mathf.Tan(rad))).normalized;
+
+            // Hitscan bullet.
+            Vector3 end = muzzlePos + dir * w.range;
+            Vector3 normal = -dir;
+            bool hitSomething = false;
+            float best = w.range;
+            RaycastHit bestHit = default;
+
+            int count = Physics.RaycastNonAlloc(muzzlePos, dir, hitBuffer, w.range, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
-                best = h.distance;
-                bestHit = h;
-                hitSomething = true;
+                RaycastHit h = hitBuffer[i];
+                Collider c = h.collider;
+                if (c == null || c.isTrigger) continue;
+                if (c == playerCollider || (player != null && c.transform.IsChildOf(player.transform))) continue;
+                if (h.distance < best)
+                {
+                    best = h.distance;
+                    bestHit = h;
+                    hitSomething = true;
+                }
             }
+
+            if (hitSomething)
+            {
+                end = bestHit.point;
+                normal = bestHit.normal;
+                TargetDummy dummy = bestHit.collider.GetComponentInParent<TargetDummy>();
+                if (dummy != null && dummy.IsAlive)
+                {
+                    dummy.ApplyDamage(w.damage);
+                    lastHitTime = Time.time;
+                }
+            }
+
+            SpawnTracer(muzzlePos, end);
+            EmitImpact(end, normal, hitSomething);
         }
 
-        if (hitSomething)
-        {
-            end = bestHit.point;
-            normal = bestHit.normal;
-            TargetDummy dummy = bestHit.collider.GetComponentInParent<TargetDummy>();
-            if (dummy != null && dummy.IsAlive)
-            {
-                dummy.ApplyDamage(w.damage);
-                lastHitTime = Time.time;
-            }
-        }
-
-        SpawnTracer(muzzlePos, end);
         EmitMuzzleFlash(muzzlePos);
-        EmitImpact(end, normal, hitSomething);
 
         // Gunfire is heard by pedestrians, watched by witnesses and raises the wanted level.
         WorldEvents.RaiseGunshot(muzzlePos, true);
@@ -652,6 +735,36 @@ public class WeaponSystem : MonoBehaviour
         rMuzzle.localPosition = new Vector3(0f, 0.075f, 0.84f);
         gunRoots[1] = rRoot;
         muzzlePoints[1] = rMuzzle;
+
+        // ---- SMG
+        Transform sRoot = new GameObject("SmgModel").transform;
+        sRoot.SetParent(hand, false);
+        sRoot.localPosition = new Vector3(0f, -0.5f, 0.02f);
+        sRoot.localRotation = Quaternion.Euler(78f, 0f, 0f);
+        AddGunPart(sRoot, "Body", new Vector3(0f, 0.06f, 0.14f), new Vector3(0.065f, 0.11f, 0.46f), Quaternion.identity, metal);
+        AddGunPart(sRoot, "Magazine", new Vector3(0f, -0.12f, 0.12f), new Vector3(0.045f, 0.26f, 0.075f), Quaternion.Euler(-6f, 0f, 0f), grip);
+        AddGunPart(sRoot, "Barrel", new Vector3(0f, 0.07f, 0.44f), new Vector3(0.04f, 0.04f, 0.2f), Quaternion.identity, metal);
+        AddGunPart(sRoot, "Stock", new Vector3(0f, 0.05f, -0.2f), new Vector3(0.04f, 0.055f, 0.24f), Quaternion.identity, grip);
+        Transform sMuzzle = new GameObject("Muzzle").transform;
+        sMuzzle.SetParent(sRoot, false);
+        sMuzzle.localPosition = new Vector3(0f, 0.07f, 0.55f);
+        gunRoots[2] = sRoot;
+        muzzlePoints[2] = sMuzzle;
+
+        // ---- shotgun
+        Transform gRoot = new GameObject("ShotgunModel").transform;
+        gRoot.SetParent(hand, false);
+        gRoot.localPosition = new Vector3(0f, -0.5f, 0.02f);
+        gRoot.localRotation = Quaternion.Euler(78f, 0f, 0f);
+        AddGunPart(gRoot, "Barrel", new Vector3(0f, 0.07f, 0.42f), new Vector3(0.045f, 0.05f, 0.86f), Quaternion.identity, metal);
+        AddGunPart(gRoot, "Pump", new Vector3(0f, 0.03f, 0.34f), new Vector3(0.07f, 0.075f, 0.22f), Quaternion.identity, wood);
+        AddGunPart(gRoot, "Receiver", new Vector3(0f, 0.055f, -0.1f), new Vector3(0.06f, 0.1f, 0.26f), Quaternion.identity, metal);
+        AddGunPart(gRoot, "Stock", new Vector3(0f, 0.02f, -0.36f), new Vector3(0.055f, 0.12f, 0.3f), Quaternion.identity, wood);
+        Transform gMuzzle = new GameObject("Muzzle").transform;
+        gMuzzle.SetParent(gRoot, false);
+        gMuzzle.localPosition = new Vector3(0f, 0.07f, 0.86f);
+        gunRoots[3] = gRoot;
+        muzzlePoints[3] = gMuzzle;
     }
 
     private static Material MakeGunMaterial(string name, Color color, float metallic, float smoothness)

@@ -247,7 +247,8 @@ public class GameHUD : MonoBehaviour
         }
 
         // ---- marker prompt
-        string prompt = WorldMarkers.Instance != null ? WorldMarkers.Instance.CurrentPrompt : "";
+        string prompt = ShopSystem.Instance != null ? ShopSystem.Instance.CurrentPrompt : "";
+        if (prompt.Length == 0 && WorldMarkers.Instance != null) prompt = WorldMarkers.Instance.CurrentPrompt;
         if (prompt != lastPrompt)
         {
             lastPrompt = prompt;
@@ -358,6 +359,7 @@ public static class GameplayBootstrap
 
         Ensure<MoneySystem>("Money System");
         Ensure<WantedSystem>("Wanted System");
+        Ensure<ShopSystem>("Shop System");
         Ensure<WorldMarkers>("World Markers");
         Ensure<PoliceSpawner>("Police System");
         Ensure<PedestrianSpawner>("Pedestrian System");

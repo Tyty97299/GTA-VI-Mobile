@@ -69,13 +69,15 @@ public class ThirdPersonCamera : MonoBehaviour
         if (!initialised) SnapToTarget();
 
         Vector2 look = Vector2.zero;
+        bool menuOpen = ShopMenuUI.IsOpen;
         var mouse = Mouse.current;
-        if (mouse != null && !MobileTouchInput.SuppressMouseLook) look += mouse.delta.ReadValue() * 0.11f;
+        if (mouse != null && !MobileTouchInput.SuppressMouseLook && !menuOpen) look += mouse.delta.ReadValue() * 0.11f;
         var pad = Gamepad.current;
-        if (pad != null) look += pad.rightStick.ReadValue() * 140f * Time.deltaTime;
+        if (pad != null && !menuOpen) look += pad.rightStick.ReadValue() * 140f * Time.deltaTime;
 
         // Touch drag on the right side of the screen (reference pixels -> degrees).
         Vector2 touchLook = MobileTouchInput.ConsumeLook();
+        if (menuOpen) touchLook = Vector2.zero;
         yaw += touchLook.x * touchLookSensitivity;
         pitch = Mathf.Clamp(pitch - touchLook.y * touchLookSensitivity, minPitch, maxPitch);
 
