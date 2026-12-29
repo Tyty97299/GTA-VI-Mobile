@@ -1,0 +1,46 @@
+name: Fix ViceCity scene script references
+
+# The v0.2.0 scene file has two inline MonoScript stubs (BuildingSpot and TrafficSignalNetwork)
+# that Unity writes when a MonoBehaviour class is not in its own file. BuildingSpot.cs and
+# TrafficSignalNetwork.cs now exist, so this runs Tools/fix-scene-scripts.py on the scene and
+# commits the result. It only changes Assets/Scenes/ViceCity.unity, and only once.
+on:
+  push:
+    branches: [main]
+    paths:
+      - Assets/Scenes/ViceCity.unity
+      - Assets/ViceCity/Scripts/BuildingSpot.cs
+      - Assets/ViceCity/Scripts/BuildingSpot.cs.meta
+      - Assets/ViceCity/Scripts/TrafficSignalNetwork.cs
+      - Assets/ViceCity/Scripts/TrafficSignalNetwork.cs.meta
+      - Tools/fix-scene-scripts.py
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    name: Rewrite the scene script references
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+
+      - name: Fix the scene script references
+        run: python3 Tools/fix-scene-scripts.py
+
+      - name: Commit the fixed scene
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- Assets/Scenes/ViceCity.unity; then
+            echo "The scene already uses the script GUID references."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Assets/Scenes/ViceCity.unity
+          git commit -m "Fix BuildingSpot and TrafficSignalNetwork script references in ViceCity.unity"
+          git push
