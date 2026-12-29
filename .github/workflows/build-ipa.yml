@@ -197,6 +197,26 @@ jobs:
           fi
           python3 Tools/patch-ios-level0.py Builds/iOS/Data/level0
 
+      # The Xcode project comes from the PC export, so its Info.plist keeps the version of the
+      # Unity project at export time. Write the version and build number from ProjectSettings.asset
+      # into it, so the built app and the release carry the version this repo builds.
+      - name: Set the app version in the exported Info.plist
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.meta.outputs.version }}"
+          BUILD="${{ steps.meta.outputs.build }}"
+          INFO="Builds/iOS/Info.plist"
+          if [ ! -f "$INFO" ]; then
+            echo "::error::Builds/iOS/Info.plist is missing after unzipping the release asset."
+            exit 1
+          fi
+          set_plist() {
+            /usr/libexec/PlistBuddy -c "Set :$1 $2" "$INFO" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$INFO"
+          }
+          set_plist CFBundleShortVersionString "$VERSION"
+          set_plist CFBundleVersion "$BUILD"
+          echo "Info.plist version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$INFO") (build $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO"))"
+
       - name: Select Xcode 26
         run: |
           set -euo pipefail
