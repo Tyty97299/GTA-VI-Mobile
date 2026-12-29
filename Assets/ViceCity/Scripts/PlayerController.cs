@@ -168,6 +168,23 @@ public class PlayerController : MonoBehaviour
 
         cc.Move((dir * targetSpeed + Vector3.up * verticalVel) * Time.deltaTime);
 
+        // v0.3.2 safety net: if the capsule ever ends up high above the ground below it (a physics push or a bad
+        // exit point), put it back on that ground instead of letting it float or fly.
+        if (!cc.isGrounded && transform.position.y > 0.6f)
+        {
+            if (Physics.Raycast(transform.position + Vector3.up * 0.4f, Vector3.down, out RaycastHit floorHit, 300f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Collider fc = floorHit.collider;
+                if (fc != null && !fc.isTrigger && !fc.transform.IsChildOf(transform) && transform.position.y - floorHit.point.y > 4.0f)
+                {
+                    cc.enabled = false;
+                    transform.position = new Vector3(transform.position.x, floorHit.point.y + 0.08f, transform.position.z);
+                    cc.enabled = true;
+                    verticalVel = 0f;
+                }
+            }
+        }
+
         if (model != null && facing.sqrMagnitude > 0.001f)
         {
             // The character mesh faces Unity +Z.
@@ -294,6 +311,15 @@ public class PlayerController : MonoBehaviour
     public void ExitCar(Vector3 worldPos)
     {
         bool wasInCar = inCar;
+        // v0.3.2: never start the player above the local ground (a high exit point looked like being launched).
+        float groundBelow = worldPos.y;
+        if (Physics.Raycast(worldPos + Vector3.up * 0.6f, Vector3.down, out RaycastHit gh, 40f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            Collider hc = gh.collider;
+            if (hc != null && !hc.isTrigger && !hc.transform.IsChildOf(transform))
+                groundBelow = gh.point.y;
+        }
+        if (worldPos.y - groundBelow > 1.0f) worldPos = new Vector3(worldPos.x, groundBelow + 0.08f, worldPos.z);
         if (cc != null) cc.enabled = false;
         transform.position = worldPos;
         if (cc != null) cc.enabled = true;

@@ -11,7 +11,7 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public class MinimapHUD : MonoBehaviour
 {
-    private const int TexW = 336, TexH = 768;
+    private const int TexW = 672, TexH = 1536;   // v0.3.2: 2x map detail so streets and blocks stay crisp in the disc
     public const float WorldMinX = -350f, WorldMinZ = -580f, WorldW = 560f, WorldH = 1280f;
     private const float MapSize = 292f;          // diameter in canvas reference pixels
     private const float MapRadius = MapSize * 0.5f;
@@ -28,8 +28,9 @@ public class MinimapHUD : MonoBehaviour
     private readonly RectTransform[] blipRects = new RectTransform[MaxBlips];
     private readonly float[] blipSize = new float[MaxBlips];
     private int blipCount;
-    private float span = 250f;
-    private float spanTarget = 250f;
+    // v0.3.2: tighter zoom so streets, blocks and the beach are readable in the disc (was 250 / 340 m).
+    private float span = 150f;
+    private float spanTarget = 150f;
     private float infoTimer;
     private PlayerController player;
     private Camera cam;
@@ -100,8 +101,9 @@ public class MinimapHUD : MonoBehaviour
         mapTex.filterMode = FilterMode.Bilinear;
         mapTex.hideFlags = HideFlags.HideAndDontSave;
         var px = new Color32[TexW * TexH];
-        Color32 ocean = C(20, 70, 100), shallow = C(38, 126, 144), sand = C(212, 184, 132), land = C(42, 46, 66);
-        Color32 road = C(124, 128, 148), roadMain = C(156, 160, 180), dash = C(220, 210, 152), park = C(36, 76, 64);
+        Color32 ocean = C(20, 92, 128), shallow = C(52, 170, 178), sand = C(230, 206, 164), land = C(40, 46, 72);
+        Color32 block = C(80, 90, 136), blockEdge = C(28, 32, 54);
+        Color32 road = C(150, 158, 192), roadMain = C(212, 216, 238), dash = C(250, 228, 130), park = C(38, 100, 78);
         for (int y = 0; y < TexH; y++)
         {
             float wz = WorldMinZ + (y + 0.5f) / TexH * WorldH;
@@ -121,6 +123,12 @@ public class MinimapHUD : MonoBehaviour
                 else
                 {
                     c = land;
+                    // City blocks: a street grid with slightly lighter building blocks, so the map reads as a city.
+                    int bx = Mathf.FloorToInt((wx + 300f) / 30f);
+                    int bz = Mathf.FloorToInt((wz + 600f) / 38f);
+                    float fx = Mathf.Repeat(wx + 300f, 30f), fz = Mathf.Repeat(wz + 600f, 38f);
+                    if (fx > 5f && fx < 25f && fz > 6f && fz < 32f) c = ((bx * 7 + bz * 3) & 3) == 0 ? blockEdge : block;
+                    else if (fx < 4f || fz < 5f) c = blockEdge;
                     // A few green parks for a readable city.
                     if (wx > -240f && wx < -150f && wz > 90f && wz < 250f) c = park;
                     if (wx > -130f && wx < -40f && wz > -470f && wz < -370f) c = park;
@@ -189,18 +197,21 @@ public class MinimapHUD : MonoBehaviour
         GlassUI.Image(arrow, "ArrowGlow", GlassUI.SoftCircle, new Color(0.45f, 0.9f, 1f, 0.35f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(48f, 48f)).type = Image.Type.Simple;
         arrowImage.transform.SetAsLastSibling();
 
-        GlassUI.Image(mapRoot, "Ring", GlassUI.CircleRing, new Color(1f, 1f, 1f, 0.92f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MapSize, MapSize)).type = Image.Type.Simple;
-        GlassUI.Image(mapRoot, "RingGlow", GlassUI.CircleRing, new Color(0.5f, 0.86f, 1f, 0.28f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MapSize + 5f, MapSize + 5f)).type = Image.Type.Simple;
+        GlassUI.Image(mapRoot, "Ring", GlassUI.CircleRing, new Color(1f, 1f, 1f, 0.84f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MapSize, MapSize)).type = Image.Type.Simple;
+        GlassUI.Image(mapRoot, "RingGlow", GlassUI.CircleRing, new Color(0.48f, 0.86f, 1f, 0.32f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(MapSize + 5f, MapSize + 5f)).type = Image.Type.Simple;
+        // Pink / cyan arc accents on the rim, like the reference minimap.
+        GlassUI.Image(mapRoot, "ArcPink", GlassUI.SoftCircle, new Color(1f, 0.38f, 0.72f, 0.20f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-MapSize * 0.44f, MapSize * 0.30f), new Vector2(96f, 96f)).type = Image.Type.Simple;
+        GlassUI.Image(mapRoot, "ArcCyan", GlassUI.SoftCircle, new Color(0.35f, 0.88f, 1f, 0.20f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(MapSize * 0.46f, -MapSize * 0.26f), new Vector2(96f, 96f)).type = Image.Type.Simple;
 
         // North badge on the rim.
-        RectTransform nb = GlassUI.Rect("North", mapRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(36f, 30f));
+        RectTransform nb = GlassUI.Rect("North", mapRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(44f, 36f));
         var nbg = nb.gameObject.AddComponent<Image>();
-        nbg.sprite = GlassUI.Disc; nbg.type = Image.Type.Simple; nbg.color = new Color(0.05f, 0.08f, 0.17f, 0.92f); nbg.raycastTarget = false;
-        northText = GlassUI.Text(nb, "N", "N", 20, new Color(1f, 0.45f, 0.62f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(36f, 26f), TextAnchor.MiddleCenter);
+        nbg.sprite = GlassUI.Disc; nbg.type = Image.Type.Simple; nbg.color = new Color(0.05f, 0.08f, 0.17f, 0.95f); nbg.raycastTarget = false;
+        northText = GlassUI.Text(nb, "N", "N", 26, new Color(1f, 0.48f, 0.70f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(44f, 32f), TextAnchor.MiddleCenter);
 
         // District name right under the round map (as in the reference HUD), with a smaller clock / weather line.
         infoText = GlassUI.Text(safe, "District", "VICE BEACH", 25, Color.white, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(22f + MapSize * 0.5f, -(MapSize + 24f)), new Vector2(MapSize + 60f, 32f), TextAnchor.MiddleCenter);
-        GlassUI.Text(safe, "Clock", "", 18, new Color(1f, 0.84f, 0.42f, 0.95f), new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(22f + MapSize * 0.5f, -(MapSize + 56f)), new Vector2(MapSize + 60f, 24f), TextAnchor.MiddleCenter).name = "ClockText";
+        GlassUI.Text(safe, "Clock", "", 20, new Color(1f, 0.86f, 0.48f, 0.95f), new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(22f + MapSize * 0.5f, -(MapSize + 58f)), new Vector2(MapSize + 60f, 26f), TextAnchor.MiddleCenter).name = "ClockText";
 
         canvas.enabled = false;
     }
@@ -221,7 +232,7 @@ public class MinimapHUD : MonoBehaviour
 
         Vector3 ppos = player.transform.position;
         bool driving = player.InCar && player.car != null;
-        spanTarget = driving ? 340f : 250f;
+        spanTarget = driving ? 210f : 150f;
         span = Mathf.Lerp(span, spanTarget, 1f - Mathf.Exp(-3f * Time.unscaledDeltaTime));
 
         // Round the crop onto map texel centers so the map edges stay smooth while moving.

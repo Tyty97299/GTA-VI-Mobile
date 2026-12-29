@@ -389,10 +389,14 @@ public class CarController : MonoBehaviour
 
         // Try one side, then the other, then a little farther out. Each point needs flat ground
         // under it and room for the player capsule (no wall, no other car).
+        // v0.3.2: the fallback is the ground under the car itself, never a point above the roof.
+        // The old +1.35 m fallback could drop the player from the roof (or from a launched car) and read as flying.
         Vector3 origin = transform.position;
-        Vector3 stand = origin + Vector3.up * 1.35f;
+        float fallbackY = GameUtil.GroundY(origin.x, origin.z, origin.y + 1.0f, 3f, 8f);
+        if (float.IsNaN(fallbackY) || fallbackY < -50f) fallbackY = origin.y;
+        Vector3 stand = new Vector3(origin.x, fallbackY + 0.08f, origin.z);
         bool found = false;
-        for (int ring = 0; ring < 2 && !found; ring++)
+        for (int ring = 0; ring < 3 && !found; ring++)
         {
             float extra = ring * 0.45f;
             for (int i = 0; i < ExitSideOffsets.Length; i++)
@@ -692,6 +696,14 @@ public class CarController : MonoBehaviour
         float newF = Vector3.Dot(planar, fwd);
         if (newF > maxSpeed) planar -= fwd * (newF - maxSpeed);
         if (newF < -reverseSpeed) planar -= fwd * (newF + reverseSpeed);
+
+        // v0.3.2: the car is never launched into the air. A bump, kerb, pier step or palm hit could give the body a
+        // large upward velocity (it rose 2.7 m on the beach at speed). Upward speed is capped and the body settles
+        // back onto the road under it.
+        float groundY = GameUtil.GroundY(rb.position.x, rb.position.z, rb.position.y, 2.0f, 12f);
+        float aboveGround = rb.position.y - groundY;
+        if (vel.y > 0.2f) vel.y = 0.2f;
+        if (aboveGround > 0.45f) vel.y = Mathf.Min(vel.y, -Mathf.Min(6f, (aboveGround - 0.30f) * 4f));
 
         rb.linearVelocity = new Vector3(planar.x, vel.y, planar.z);
 

@@ -16,7 +16,7 @@ public class WorldAtmosphere : MonoBehaviour
     public static WorldAtmosphere Instance { get; private set; }
 
     public const float DayLengthSeconds = 780f;     // one full day = 13 minutes of play
-    public const float StartHour = 17.4f;
+    public const float StartHour = 18.15f;   // v0.3.2: start at blue-hour dusk (purple sky, pink horizon, teal water, sun still low), not the red golden hour
 
     public static readonly string[] WeatherNames = { "CLEAR", "CLOUDY", "RAIN" };
 
@@ -36,12 +36,12 @@ public class WorldAtmosphere : MonoBehaviour
         new Key { hour = 0.0f,  sun = C(150, 172, 255), sunIntensity = 0.40f, top = C(6, 9, 28), mid = C(20, 18, 58), horizon = C(92, 44, 104), ground = C(10, 10, 24), fog = C(22, 20, 52), fogDensity = 0.0027f, bloom = 0.82f, exposure = 0.72f, saturation = 14f, temp = -16f },
         new Key { hour = 4.8f,  sun = C(160, 176, 255), sunIntensity = 0.42f, top = C(12, 16, 42), mid = C(36, 28, 78), horizon = C(132, 58, 112), ground = C(14, 14, 30), fog = C(34, 28, 66), fogDensity = 0.0026f, bloom = 0.80f, exposure = 0.68f, saturation = 14f, temp = -10f },
         new Key { hour = 6.4f,  sun = C(255, 158, 108), sunIntensity = 1.65f, top = C(64, 72, 132), mid = C(196, 112, 118), horizon = C(255, 176, 112), ground = C(60, 48, 56), fog = C(236, 158, 132), fogDensity = 0.0026f, bloom = 0.70f, exposure = 0.50f, saturation = 12f, temp = 6f },
-        new Key { hour = 9.0f,  sun = C(255, 228, 194), sunIntensity = 2.9f, top = C(52, 116, 200), mid = C(118, 170, 228), horizon = C(252, 228, 194), ground = C(84, 96, 104), fog = C(204, 220, 238), fogDensity = 0.0015f, bloom = 0.44f, exposure = 0.42f, saturation = 6f, temp = 0f },
-        new Key { hour = 12.5f, sun = C(255, 246, 228), sunIntensity = 3.5f, top = C(36, 104, 204), mid = C(86, 158, 228), horizon = C(204, 232, 252), ground = C(90, 100, 104), fog = C(200, 222, 244), fogDensity = 0.0011f, bloom = 0.36f, exposure = 0.30f, saturation = 6f, temp = -3f },
-        new Key { hour = 16.3f, sun = C(255, 222, 174), sunIntensity = 3.25f, top = C(92, 98, 132), mid = C(196, 144, 104), horizon = C(255, 222, 164), ground = C(86, 72, 58), fog = C(240, 188, 132), fogDensity = 0.0017f, bloom = 0.52f, exposure = 0.44f, saturation = 10f, temp = 8f },
-        new Key { hour = 17.6f, sun = Raw(255, 201, 148), sunIntensity = 3.0f, top = C(114, 84, 50), mid = C(190, 132, 70), horizon = C(255, 208, 130), ground = C(90, 70, 54), fog = Raw(242, 163, 92), fogDensity = 0.0018f, bloom = 0.55f, exposure = 0.45f, saturation = 10f, temp = 8f },
-        new Key { hour = 18.7f, sun = C(255, 130, 78), sunIntensity = 1.9f, top = C(78, 50, 76), mid = C(196, 84, 88), horizon = C(255, 136, 84), ground = C(58, 38, 48), fog = C(226, 120, 92), fogDensity = 0.0023f, bloom = 0.74f, exposure = 0.52f, saturation = 14f, temp = 6f },
-        new Key { hour = 19.8f, sun = C(170, 150, 255), sunIntensity = 0.72f, top = C(18, 20, 56), mid = C(70, 40, 104), horizon = C(176, 74, 112), ground = C(20, 16, 34), fog = C(62, 36, 80), fogDensity = 0.0025f, bloom = 0.84f, exposure = 0.64f, saturation = 16f, temp = -6f },
+        new Key { hour = 9.0f, sun = C(255, 232, 206), sunIntensity = 2.8f, top = C(52, 116, 200), mid = C(118, 170, 228), horizon = C(236, 232, 214), ground = C(84, 96, 104), fog = C(190, 214, 238), fogDensity = 0.0010f, bloom = 0.44f, exposure = 0.42f, saturation = 6f, temp = -2f },
+        new Key { hour = 12.5f, sun = C(255, 246, 228), sunIntensity = 3.4f, top = C(36, 104, 204), mid = C(86, 158, 228), horizon = C(204, 232, 252), ground = C(90, 100, 104), fog = C(200, 222, 244), fogDensity = 0.0009f, bloom = 0.36f, exposure = 0.30f, saturation = 6f, temp = -4f },
+        new Key { hour = 16.3f, sun = C(255, 226, 190), sunIntensity = 3.1f, top = C(86, 104, 158), mid = C(176, 144, 136), horizon = C(255, 214, 176), ground = C(80, 76, 76), fog = C(210, 180, 168), fogDensity = 0.0012f, bloom = 0.50f, exposure = 0.46f, saturation = 8f, temp = 0f },
+        new Key { hour = 17.6f, sun = C(255, 214, 206), sunIntensity = 2.3f, top = C(60, 84, 170), mid = C(132, 124, 196), horizon = C(255, 178, 190), ground = C(64, 64, 92), fog = C(140, 136, 196), fogDensity = 0.0009f, bloom = 0.62f, exposure = 0.50f, saturation = 7f, temp = -10f },
+        new Key { hour = 18.7f, sun = C(255, 196, 190), sunIntensity = 1.7f, top = C(44, 64, 156), mid = C(112, 110, 196), horizon = C(255, 150, 180), ground = C(46, 48, 86), fog = C(110, 106, 180), fogDensity = 0.0011f, bloom = 0.88f, exposure = 0.58f, saturation = 9f, temp = -12f },
+        new Key { hour = 19.8f, sun = C(190, 168, 255), sunIntensity = 0.85f, top = C(14, 22, 66), mid = C(64, 52, 126), horizon = C(190, 90, 150), ground = C(18, 16, 38), fog = C(52, 42, 92), fogDensity = 0.0017f, bloom = 0.95f, exposure = 0.68f, saturation = 16f, temp = -16f },
         new Key { hour = 21.2f, sun = C(150, 172, 255), sunIntensity = 0.42f, top = C(6, 9, 28), mid = C(20, 18, 58), horizon = C(92, 44, 104), ground = C(10, 10, 24), fog = C(22, 20, 52), fogDensity = 0.0027f, bloom = 0.82f, exposure = 0.72f, saturation = 14f, temp = -16f },
     };
 
@@ -406,9 +406,10 @@ public class WorldAtmosphere : MonoBehaviour
         RenderSettings.fogDensity = fogDensity;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         float ambBoost = night ? 1.45f : 1.6f;
-        RenderSettings.ambientSkyColor = Color.Lerp(top, horizon, 0.50f) * (1.0f * ambBoost) + Color.white * flash * 0.2f;
-        RenderSettings.ambientEquatorColor = Color.Lerp(mid, horizon, 0.45f) * (0.9f * ambBoost);
-        RenderSettings.ambientGroundColor = Color.Lerp(k.ground, horizon, 0.15f) * (1.0f * ambBoost);
+        // v0.3.2: ambient leans blue/violet (not the orange horizon), so walls read cool at dusk instead of red.
+        RenderSettings.ambientSkyColor = Color.Lerp(top, mid, 0.35f) * (1.0f * ambBoost) + Color.white * flash * 0.2f;
+        RenderSettings.ambientEquatorColor = Color.Lerp(mid, horizon, 0.25f) * (0.9f * ambBoost);
+        RenderSettings.ambientGroundColor = Color.Lerp(k.ground, mid, 0.20f) * (1.0f * ambBoost);
         RenderSettings.reflectionIntensity = Mathf.Clamp01(0.85f + overcast * 0.15f - (night ? 0.25f : 0f));
 
         // ---- post processing
@@ -417,7 +418,8 @@ public class WorldAtmosphere : MonoBehaviour
             colorAdj.postExposure.Override(exposure);
             colorAdj.saturation.Override(saturation);
             colorAdj.contrast.Override(12f);
-            Color tint = night ? new Color(0.86f, 0.90f, 1.0f) : Color.Lerp(new Color(1f, 0.95f, 0.85f), new Color(0.80f, 0.87f, 1.0f), overcast);
+            // v0.3.2: neutral-cool grade (the old warm filter washed the whole city red at sunset).
+            Color tint = night ? new Color(0.86f, 0.90f, 1.0f) : Color.Lerp(new Color(0.90f, 0.93f, 1.0f), new Color(0.80f, 0.87f, 1.0f), overcast);
             colorAdj.colorFilter.Override(tint);
         }
         if (whiteBalance != null) whiteBalance.temperature.Override(k.temp - overcast * 10f);
@@ -429,24 +431,32 @@ public class WorldAtmosphere : MonoBehaviour
         {
             float tb = night ? 0.34f : Mathf.Clamp01(0.35f + (1f - overcast) * 0.65f) * Mathf.Lerp(1f, 0.72f, Mathf.Clamp01((k.sunIntensity - 0.5f) / 3f));
             Color wm = night ? new Color(0.35f, 0.42f, 0.75f) : Color.white;
+            // v0.3.2: keep the sea teal at dusk like the reference, instead of dark blue-grey.
+            float duskTeal = Mathf.Clamp01(1f - Mathf.Abs(hour - 19.3f) / 2.0f) * (1f - overcast * 0.7f);
+            tb = Mathf.Max(tb, 0.62f * duskTeal + (night ? 0f : 0f));
+            Color shallow = Color.Lerp(waterShallow, new Color(0.05f, 0.55f, 0.52f), duskTeal * 0.75f);
+            wm = Color.Lerp(wm, new Color(0.60f, 0.86f, 0.95f), duskTeal * 0.6f);
             waterMat.SetColor("_DeepColor", waterDeep * (tb * 1.15f) * wm);
-            waterMat.SetColor("_ShallowColor", waterShallow * (tb * 1.3f) * wm);
-            waterMat.SetColor("_SkyTint", waterSky * Mathf.Lerp(0.55f, 1f, tb) * wm);
+            waterMat.SetColor("_ShallowColor", shallow * (tb * 1.3f) * wm);
+            waterMat.SetColor("_SkyTint", Color.Lerp(waterSky, new Color(0.55f, 0.85f, 0.95f), duskTeal * 0.7f) * Mathf.Lerp(0.55f, 1f, tb) * wm);
         }
 
         // ---- wet roads
         float wetTarget = Weather == 2 ? 1f : (Weather == 1 ? 0.15f : 0f);
         wetness = snap ? wetTarget : Mathf.MoveTowards(wetness, wetTarget, dt * 0.22f);
+        // v0.3.2: at dusk the streets carry a light rain sheen, so neon and lamps reflect off the asphalt.
+        float duskSheen = Mathf.Clamp01(1f - Mathf.Abs(hour - 19.6f) / 1.5f) * (1f - overcast * 0.5f) * 0.42f;
+        float sheen = Mathf.Clamp01(wetness + duskSheen);
         if (wetMats != null)
         {
             for (int i = 0; i < wetMats.Length; i++)
             {
                 Material m = wetMats[i];
                 if (m == null) continue;
-                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Lerp(wetDrySmooth[i], wetWetSmooth[i], wetness));
+                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Lerp(wetDrySmooth[i], wetWetSmooth[i], sheen));
                 if (m.HasProperty("_BaseColor"))
                 {
-                    Color b = wetBase[i] * Mathf.Lerp(1f, 0.62f, wetness);
+                    Color b = wetBase[i] * Mathf.Lerp(1f, 0.62f, sheen);
                     b.a = 1f;
                     m.SetColor("_BaseColor", b);
                 }

@@ -239,7 +239,7 @@ public static class SaveSystem
         if (outfit != null) outfit.ApplyMask(1, 0);
         if (MissionSystem.Instance != null) MissionSystem.Instance.ResetProgress();
         if (PickupSystem.Instance != null) PickupSystem.Instance.ResetProgress();
-        if (WorldAtmosphere.Instance != null) WorldAtmosphere.Instance.ApplyState(17.4f, 0);
+        if (WorldAtmosphere.Instance != null) WorldAtmosphere.Instance.ApplyState(WorldAtmosphere.StartHour, 0);
         if (WantedSystem.Instance != null) WantedSystem.Instance.ClearWanted();
         if (player != null)
         {

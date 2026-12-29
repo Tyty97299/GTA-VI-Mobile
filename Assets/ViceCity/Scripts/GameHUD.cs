@@ -49,6 +49,7 @@ public class GameHUD : MonoBehaviour
     private Text notifyText;
     private RectTransform objectiveRoot;
     private Text objectiveText, timerText, subtitleText, weaponText, ammoText;
+    private RectTransform timerPillRef;
     private Image objectiveFill, batteryFill;
     private int lastWeapon = -1, lastAmmo = int.MinValue, lastMag = int.MinValue;
 
@@ -136,7 +137,7 @@ public class GameHUD : MonoBehaviour
         RectTransform weaponCard = GlassUI.GlassPanel(safe, "WeaponCard", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -78f), new Vector2(300f, 116f), new Color(0.045f, 0.06f, 0.14f, 0.62f), 0.35f);
         weaponText = MakeText(weaponCard, "Weapon", "PISTOL", 24, SoftWhite, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(260f, 30f), TextAnchor.UpperLeft);
         ammoText = MakeText(weaponCard, "Ammo", "0/0", 40, Color.white, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-18f, 12f), new Vector2(260f, 50f), TextAnchor.LowerRight);
-        cashText = MakeText(safe, "Cash", "$0", 42, CashColor, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-26f, -204f), new Vector2(420f, 52f), TextAnchor.MiddleRight);
+        cashText = MakeText(safe, "Cash", "$0", 42, CashColor, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-26f, -214f), new Vector2(420f, 52f), TextAnchor.MiddleRight);
 
         // ---- mission banner pill (top centre): title + subtitle, as in the reference HUD
         objectiveRoot = MakeRect("Objective", safe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(700f, 96f));
@@ -148,7 +149,17 @@ public class GameHUD : MonoBehaviour
         GlassUI.Image(objectiveRoot, "Stroke", GlassUI.RoundStroke, new Color(1f, 1f, 1f, 0.30f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 96f));
         objectiveText = MakeText(objectiveRoot, "Text", "VICE CITY", 32, Color.white, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(640f, 40f), TextAnchor.MiddleCenter);
         subtitleText = MakeText(objectiveRoot, "Subtitle", "EXPLORE THE CITY", 21, Gold, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(640f, 30f), TextAnchor.MiddleCenter);
-        timerText = MakeText(objectiveRoot, "Timer", "", 30, Gold, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-18f, 0f), new Vector2(150f, 40f), TextAnchor.MiddleRight);
+        // v0.3.2: the timer sits in its own small pill under the banner, so it never overlaps the objective title.
+        RectTransform timerPill = MakeRect("TimerPill", safe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -118f), new Vector2(132f, 44f));
+        var timerBg = timerPill.gameObject.AddComponent<Image>();
+        timerBg.sprite = GlassUI.RoundFill;
+        timerBg.type = Image.Type.Sliced;
+        timerBg.color = new Color(0.04f, 0.055f, 0.13f, 0.72f);
+        timerBg.raycastTarget = false;
+        GlassUI.Image(timerPill, "Stroke", GlassUI.RoundStroke, new Color(1f, 0.82f, 0.3f, 0.45f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(132f, 44f));
+        timerText = MakeText(timerPill, "Timer", "", 30, Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(132f, 40f), TextAnchor.MiddleCenter);
+        timerPill.gameObject.SetActive(false);
+        timerPillRef = timerPill;
         statusText = subtitleText;
 
         // ---- health / armor / car bars in the left column under the minimap
@@ -199,7 +210,7 @@ public class GameHUD : MonoBehaviour
         toastText = MakeText(safe, "Toast", "", 26, Gold, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LeftX, -18f), new Vector2(760f, 36f), TextAnchor.MiddleLeft);
 
         // ---- centre banner, notification line, prompt
-        bannerText = MakeText(safe, "Banner", "", 58, Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(1500f, 80f), TextAnchor.MiddleCenter);
+        bannerText = MakeText(safe, "Banner", "", 46, Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 96f), new Vector2(1500f, 70f), TextAnchor.MiddleCenter);
         var bs = bannerText.GetComponent<Outline>();
         if (bs == null) bs = bannerText.gameObject.AddComponent<Outline>();
         bs.effectColor = new Color(0f, 0f, 0f, 0.7f); bs.effectDistance = new Vector2(2f, -2f);
@@ -345,6 +356,7 @@ public class GameHUD : MonoBehaviour
         if (objectiveShown)
         {
             bool hasTimer = ms.TimeLeft >= 0f;
+            if (timerPillRef != null && timerPillRef.gameObject.activeSelf != hasTimer) timerPillRef.gameObject.SetActive(hasTimer);
             if (timerText.gameObject.activeSelf != hasTimer) timerText.gameObject.SetActive(hasTimer);
             if (hasTimer)
             {
@@ -365,7 +377,11 @@ public class GameHUD : MonoBehaviour
             }
             else lastTimer = null;
         }
-        else if (timerText.gameObject.activeSelf) timerText.gameObject.SetActive(false);
+        else
+        {
+            if (timerPillRef != null && timerPillRef.gameObject.activeSelf) timerPillRef.gameObject.SetActive(false);
+            if (timerText.gameObject.activeSelf) timerText.gameObject.SetActive(false);
+        }
 
         // ---- weapon name and ammo (right card)
         WeaponSystem ws = WeaponSystem.Instance;

@@ -429,11 +429,12 @@ public class MenuSystem : MonoBehaviour
         // while the left glass panel sits on top of the same live frame.
         menuOrbitAngle += Time.unscaledDeltaTime * 1.8f;
         float rad = menuOrbitAngle * Mathf.Deg2Rad;
-        Vector3 desired = new Vector3(-96f + Mathf.Sin(rad) * 14f, 80f, -190f + Mathf.Cos(rad) * 12f);
-        Vector3 look = new Vector3(-48f, 2f, 76f);
+        // v0.3.2: high 3/4 aerial view over the whole strip (sea on the right, boulevard and skyline centre), like the reference card.
+        Vector3 desired = new Vector3(52f + Mathf.Sin(rad) * 12f, 124f, -326f + Mathf.Cos(rad) * 10f);
+        Vector3 look = new Vector3(-78f, 2f, 86f);
         cam.transform.position = desired;
         cam.transform.rotation = Quaternion.LookRotation(look - desired, Vector3.up);
-        cam.fieldOfView = 50f;
+        cam.fieldOfView = 54f;
         cam.farClipPlane = Mathf.Max(cam.farClipPlane, 900f);
     }
 
@@ -732,11 +733,12 @@ public class MenuSystem : MonoBehaviour
         // ---- logo
         GlassUI.Text(left, "Logo1", "grand theft", 54, Color.white, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(panelW * 0.5f, -54f), new Vector2(600f, 60f), TextAnchor.MiddleCenter, true, FontStyle.Bold);
         GlassUI.Text(left, "Logo2", "auto", 66, Color.white, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(panelW * 0.5f + 74f, -108f), new Vector2(300f, 74f), TextAnchor.MiddleRight, true, FontStyle.Bold);
-        var viShadow = GlassUI.Text(left, "LogoVI_Shadow", "VI", 132, new Color(1f, 0.32f, 0.72f, 0.95f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(panelW * 0.5f + 76f, -152f), new Vector2(240f, 130f), TextAnchor.MiddleLeft, false, FontStyle.Bold);
-        viShadow.rectTransform.anchoredPosition = new Vector2(panelW * 0.5f + 82f, -154f);
-        var vi = GlassUI.Text(left, "LogoVI", "VI", 132, new Color(1f, 0.62f, 0.22f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(panelW * 0.5f + 76f, -148f), new Vector2(240f, 130f), TextAnchor.MiddleLeft, false, FontStyle.Bold);
+        // v0.3.2: pink-to-violet "VI" with a warm offset shadow, like the reference logo.
+        var viShadow = GlassUI.Text(left, "LogoVI_Shadow", "VI", 132, new Color(1f, 0.52f, 0.22f, 0.95f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(panelW * 0.5f + 76f, -152f), new Vector2(240f, 130f), TextAnchor.MiddleLeft, false, FontStyle.Bold);
+        viShadow.rectTransform.anchoredPosition = new Vector2(panelW * 0.5f + 84f, -156f);
+        var vi = GlassUI.Text(left, "LogoVI", "VI", 132, new Color(1f, 0.40f, 0.74f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(panelW * 0.5f + 76f, -148f), new Vector2(240f, 130f), TextAnchor.MiddleLeft, false, FontStyle.Bold);
         var viOutline = vi.gameObject.AddComponent<Outline>();
-        viOutline.effectColor = new Color(0.35f, 0.08f, 0.42f, 0.9f); viOutline.effectDistance = new Vector2(3f, -3f);
+        viOutline.effectColor = new Color(0.30f, 0.06f, 0.46f, 0.95f); viOutline.effectDistance = new Vector2(4f, -4f);
         GlassUI.Text(left, "MobileEdition", "M O B I L E   E D I T I O N", 21, Ice, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(panelW * 0.5f, -278f), new Vector2(600f, 28f), TextAnchor.MiddleCenter);
 
         // ---- player card (avatar, name, rank, money, clock / battery)
@@ -749,8 +751,9 @@ public class MenuSystem : MonoBehaviour
         playerCardRank = GlassUI.Text(card, "Rank", "RANK 24", 21, new Color(0.80f, 0.86f, 0.96f, 0.9f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(114f, -62f), new Vector2(260f, 28f), TextAnchor.MiddleLeft, true, FontStyle.Normal);
         playerCardCash = GlassUI.Text(card, "Cash", "$1,250,000", 32, new Color(0.45f, 0.95f, 0.60f, 1f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-22f, 16f), new Vector2(300f, 38f), TextAnchor.MiddleRight);
         // Clock and battery in the top right of the card.
-        playerCardClock = GlassUI.Text(card, "Clock", "09:05 AM", 20, new Color(0.92f, 0.95f, 1f, 0.92f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -14f), new Vector2(160f, 26f), TextAnchor.MiddleRight, true, FontStyle.Normal);
-        RectTransform bat = GlassUI.Rect("CardBattery", card, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-190f, -27f), new Vector2(46f, 22f));
+        playerCardClock = GlassUI.Text(card, "Clock", "09:05 AM", 20, new Color(0.92f, 0.95f, 1f, 0.92f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -14f), new Vector2(150f, 26f), TextAnchor.MiddleRight, true, FontStyle.Normal);
+        // v0.3.2: battery sits left of the clock with a clear gap (it used to overlap the time).
+        RectTransform bat = GlassUI.Rect("CardBattery", card, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-228f, -27f), new Vector2(46f, 22f));
         var batBg = bat.gameObject.AddComponent<Image>(); batBg.sprite = GlassUI.RoundFill; batBg.type = Image.Type.Sliced; batBg.color = new Color(0.04f, 0.06f, 0.14f, 0.8f); batBg.raycastTarget = false;
         GlassUI.Image(bat, "BatStroke", GlassUI.RoundStroke, new Color(1f, 1f, 1f, 0.7f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46f, 22f));
         playerCardBattery = GlassUI.Image(bat, "BatFill", GlassUI.RoundFill, new Color(0.86f, 0.95f, 1f, 0.95f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(30f, 12f));
@@ -771,29 +774,30 @@ public class MenuSystem : MonoBehaviour
         UiButton settingsButton = MakeButton(left, "SettingsStart", "", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -590f), new Vector2(680f, 92f), new Color(0.72f, 0.58f, 1f, 0.95f), false, 36, delegate { OpenSettings(View.Start); });
         GlassUI.Image(settingsButton.root, "Gear", GlassUI.CircleRing, Ice, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(58f, 0f), new Vector2(48f, 48f)).type = Image.Type.Simple;
         GlassUI.Image(settingsButton.root, "GearHub", GlassUI.Disc, Ice, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(58f, 0f), new Vector2(16f, 16f)).type = Image.Type.Simple;
-        settingsButton.label.text = "<size=34>SETTINGS</size>\n<size=17><color=#B8C2DA>CONTROLS, AUDIO &amp; GRAPHICS</color></size>";
+        settingsButton.label.text = "<size=34>SETTINGS</size>\n<size=17><color=#B8C2DA>CONTROLS, AUDIO & GRAPHICS</color></size>";
         SetLeftLabel(settingsButton, 102f, 560f, 84f);
         startButtons.Add(settingsButton);
 
         UiButton aboutButton = MakeButton(left, "AboutStart", "", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -698f), new Vector2(680f, 92f), new Color(0.42f, 0.60f, 1f, 0.95f), false, 36, delegate { ShowView(View.About); });
         GlassUI.Image(aboutButton.root, "Shield", GlassUI.RoundStroke, Ice, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(58f, 0f), new Vector2(44f, 50f));
         GlassUI.Text(aboutButton.root, "Info", "i", 30, Ice, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(58f, 1f), new Vector2(30f, 36f), TextAnchor.MiddleCenter);
-        aboutButton.label.text = "<size=34>ABOUT</size>\n<size=17><color=#B8C2DA>GAME INFO, CREDITS &amp; VERSION</color></size>";
+        aboutButton.label.text = "<size=34>ABOUT</size>\n<size=17><color=#B8C2DA>GAME INFO, CREDITS & VERSION</color></size>";
         SetLeftLabel(aboutButton, 102f, 560f, 84f);
         startButtons.Add(aboutButton);
 
         // ---- bottom row: STORE, SOCIAL CLUB, sound, settings (round)
-        UiButton store = MakeButton(left, "Store", "STORE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-252f, -856f), new Vector2(168f, 58f), new Color(0.42f, 0.60f, 1f, 0.9f), false, 24, delegate { HudNotifyShow("STORE  ·  VISIT THE SHOP IN THE CITY"); });
-        UiButton club = MakeButton(left, "SocialClub", "SOCIAL CLUB", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-74f, -856f), new Vector2(200f, 58f), new Color(0.42f, 0.60f, 1f, 0.9f), false, 24, delegate { HudNotifyShow("SOCIAL CLUB  ·  VICE CITY  ·  @TYLIAN.DEV"); });
+        // v0.3.2: the bottom block is raised so the save line and footer stay inside the frame (no clipping, no overlap).
+        UiButton store = MakeButton(left, "Store", "STORE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-252f, -818f), new Vector2(168f, 58f), new Color(0.42f, 0.60f, 1f, 0.9f), false, 24, delegate { HudNotifyShow("STORE  ·  VISIT THE SHOP IN THE CITY"); });
+        UiButton club = MakeButton(left, "SocialClub", "SOCIAL CLUB", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-74f, -818f), new Vector2(200f, 58f), new Color(0.42f, 0.60f, 1f, 0.9f), false, 24, delegate { HudNotifyShow("SOCIAL CLUB  ·  VICE CITY  ·  @TYLIAN.DEV"); });
         startButtons.Add(store); startButtons.Add(club);
-        MakeRoundStartButton(left, new Vector2(128f, -856f), 58f, Ice, "SFX", delegate { float v = GameSettings.SfxVolume > 0.01f ? 0f : 0.85f; GameSettings.SetSfxVolume(v); StartSoundLabel(); });
-        MakeRoundStartButton(left, new Vector2(208f, -856f), 58f, Ice, "II", delegate { OpenSettings(View.Start); });
+        MakeRoundStartButton(left, new Vector2(128f, -818f), 58f, Ice, "SFX", delegate { float v = GameSettings.SfxVolume > 0.01f ? 0f : 0.85f; GameSettings.SetSfxVolume(v); StartSoundLabel(); });
+        MakeRoundStartButton(left, new Vector2(208f, -818f), 58f, Ice, "II", delegate { OpenSettings(View.Start); });
 
         // ---- new game pill and save summary
-        newGameButton = MakeButton(left, "NewGame", "NEW GAME", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-232f, -934f), new Vector2(196f, 54f), new Color(0.28f, 0.86f, 1f, 0.9f), false, 24, StartNewGame);
+        newGameButton = MakeButton(left, "NewGame", "NEW GAME", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-224f, -892f), new Vector2(196f, 54f), new Color(0.28f, 0.86f, 1f, 0.9f), false, 24, StartNewGame);
         startButtons.Add(newGameButton);
-        startSaveText = GlassUI.Text(left, "SaveSummary", "", 18, new Color(0.86f, 0.90f, 1f, 0.78f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1000f), new Vector2(680f, 26f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
-        GlassUI.Text(left, "Footer", "v0.3.1  ·  TOUCH · KEYBOARD · GAMEPAD  ·  MADE FOR IPHONE 15 PRO+", 16, new Color(1f, 1f, 1f, 0.45f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1030f), new Vector2(680f, 22f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
+        startSaveText = GlassUI.Text(left, "SaveSummary", "", 17, new Color(0.86f, 0.90f, 1f, 0.78f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -952f), new Vector2(680f, 24f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
+        GlassUI.Text(left, "Footer", "v0.3.2  ·  TOUCH · KEYBOARD · GAMEPAD  ·  MADE FOR IPHONE 15 PRO+", 15, new Color(1f, 1f, 1f, 0.45f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1004f), new Vector2(680f, 22f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
 
         // ---- RIGHT HALF: live aerial city view with pins, compass and the tap-to-expand map pill.
         mapTapRect = GlassUI.Rect("MapTapArea", full, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(1160f, 1200f));
@@ -964,7 +968,7 @@ public class MenuSystem : MonoBehaviour
         RectTransform panel = GlassUI.GlassPanel(aboutRoot, "AboutPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 760f), GlassTint, 0.46f);
         GlassUI.Image(panel, "Accent", GlassUI.RoundFill, Ice, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -36f), new Vector2(10f, 48f));
         GlassUI.Text(panel, "Title", "ABOUT", 50, Color.white, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -30f), new Vector2(400f, 56f), TextAnchor.MiddleLeft);
-        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.1", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -44f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
+        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.2", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -44f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
         GlassUI.Text(panel, "Body",
             "GTA VI MOBILE  ·  VICE CITY\n\n" +
             "An open-world Vice City sandbox for iPhone 15 Pro and newer.\n" +
@@ -1014,7 +1018,7 @@ public class MenuSystem : MonoBehaviour
         RectTransform panel = GlassUI.GlassPanel(settingsRoot, "SettingsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1050f, 900f), GlassTint, 0.46f);
         GlassUI.Image(panel, "Accent", GlassUI.RoundFill, Pink, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -36f), new Vector2(10f, 48f));
         GlassUI.Text(panel, "Title", "SETTINGS", 50, Color.white, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -32f), new Vector2(600f, 58f), TextAnchor.MiddleLeft);
-        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.1", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -46f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
+        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.2", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -46f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
 
         string[] labels =
         {
@@ -1114,11 +1118,12 @@ public class MenuSystem : MonoBehaviour
         hudCanvas = GlassUI.MakeCanvas(transform, "HudButtonsCanvas", 215);
         RectTransform safe = GlassUI.FullRect("SafeArea", hudCanvas.transform);
 
-        // Two round liquid-glass buttons at the bottom centre, clear of the minimap, bars, joystick and action cluster.
+        // v0.3.2: the two round liquid-glass buttons sit at the top right under the money, like the reference HUD
+        // (bottom centre made them collide with the mission prompt and the notification line).
         const float d = 70f;
-        hudPauseRect = GlassUI.Rect("PauseButton", safe, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-134f, 26f), new Vector2(d, d));
+        hudPauseRect = GlassUI.Rect("PauseButton", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-108f, -284f), new Vector2(d, d));
         hudPauseBg = MakeRoundHudButton(hudPauseRect, d, Ice, "II", 28, false);
-        hudPhoneRect = GlassUI.Rect("PhoneButton", safe, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-54f, 26f), new Vector2(d, d));
+        hudPhoneRect = GlassUI.Rect("PhoneButton", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -284f), new Vector2(d, d));
         hudPhoneBg = MakeRoundHudButton(hudPhoneRect, d, Pink, "TEL", 22, true);
     }
 

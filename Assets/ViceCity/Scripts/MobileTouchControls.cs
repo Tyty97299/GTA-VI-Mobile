@@ -989,13 +989,15 @@ public class MobileTouchControls : MonoBehaviour
         Vector2 mainSlot = new Vector2(-(Margin + gasD * 0.5f), Margin + gasD * 0.5f);
         Vector2 brakeSlot = new Vector2(-(Margin + gasD + ButtonGap + brakeD * 0.5f), Margin + brakeD * 0.5f);
         Vector2 switchSlot = new Vector2(-(Margin + gasD + ButtonGap + brakeD + 16f + smallD * 0.5f), Margin + smallD * 0.5f);
-        Vector2 carSlot = new Vector2(mainSlot.x, Margin + gasD + ButtonGap + carD * 0.5f);
         Vector2 handbrakeSlot = new Vector2(brakeSlot.x, Margin + brakeD + ButtonGap + smallD * 0.5f);
+        // v0.3.2: EXIT sits in the right-hand column above HAND BRAKE (like the reference HUD), with room at 130 % size.
+        Vector2 carSlot = new Vector2(handbrakeSlot.x, handbrakeSlot.y + (smallD + carD) * 0.5f + 48f);
         Vector2 enterSlot = new Vector2(mainSlot.x, carSlot.y + carD + ButtonGap + carD * 0.5f);
         // On foot: SHOOT / FIRE big at the bottom, AIM above-left, RELOAD further left, JUMP right of FIRE,
         // WEAPON WHEEL left of JUMP, SPRINT by pushing the stick and a small JUMP icon in the corner.
         Vector2 jumpSlot = brakeSlot;                 // on foot: JUMP sits left of SHOOT / FIRE
-        Vector2 footEnterSlot = new Vector2(switchSlot.x - (smallD + 16f), switchSlot.y + 34f);
+        // v0.3.2: on foot ENTER / USE sits above RELOAD in the cluster, not in the bottom centre over the mission prompt.
+        Vector2 footEnterSlot = new Vector2(switchSlot.x, handbrakeSlot.y);
 
         mainSlotPos = mainSlot;
         carSlotPos = carSlot;
@@ -1009,7 +1011,8 @@ public class MobileTouchControls : MonoBehaviour
         fireButton = CreateButton("FireButton", br, mainSlot, gasD, "SHOOT / FIRE", AccentFire, 32);
         aimButton = CreateButton("AimButton", br, handbrakeSlot, smallD, "AIM", AccentAim, 30);
         reloadButton = CreateButton("ReloadButton", br, switchSlot, smallD, "RELOAD", AccentReload, 26);
-        switchButton = CreateButton("SwitchButton", br, enterSlot, carD, "WEAPON\nWHEEL", AccentSwitch, 24);
+        // v0.3.2: on foot the WEAPON WHEEL sits above AIM (same slot as EXIT while driving), clear of the HUD cards.
+        switchButton = CreateButton("SwitchButton", br, carSlot, carD, "WEAPON\nWHEEL", AccentSwitch, 24);
         hornButton = CreateButton("HornButton", br, switchSlot, smallD, "HORN\n<size=15>NITRO</size>", AccentJump, 28);
 
         SetButtonVisible(gasButton, false);
