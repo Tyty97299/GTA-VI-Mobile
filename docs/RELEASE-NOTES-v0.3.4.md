@@ -4,7 +4,8 @@ Hero asset + street-realism pass for **GTA VI Mobile** on iPhone. Free assets on
 
 - Bundle id: `com.tyty97299.gtavimobile`
 - Version `0.3.4` (build `7`), iOS project, Unity 6000.7.1f1, URP 17.7.0, iOS Metal
-- IPA: `GTAVIMobile_v0.3.4.ipa` (unsigned, built by `build-ipa.yml` on a macOS runner)
+- IPA: `GTAVIMobile_v0.3.4.ipa`, 163,188,477 bytes (unsigned, built by `build-ipa.yml` run `52629037114` on a `macos-15-intel` runner)
+- Xcode project: export `xcode-project-2026-12-29-0-3-4` (`GTAVIMobile_xcodeproj_v0.3.4.zip`, 430,520,812 bytes), exported on PC with `iPhoneBuildSetup.BuildXcodeProject` (result Succeeded, 0 errors)
 
 ## 1. Hero meshes swapped for realistic free models
 - **Hero car**: `Car_3_Normal_1` / `SportCar_3` (29,091 tris FBX; in scene LOD0 = 25,343 tris in 11 renderers: body with 6 submeshes, front/rear lights, mud, plastics, steels, windows, 4 separate rotating wheels). Scale 0.5, wheel radius 0.38 m, ground offset from bounds. Rebuilt URP materials: Complex Lit clear-coat paint plus plastic, under-car, projector, headlight, tail light, windows, mud, steel, wheel. LOD1 12,604 tris / LOD2 3,773 tris are real vertex-clustered meshes (`V034Builder.Simplify`).
@@ -45,6 +46,11 @@ Hero asset + street-realism pass for **GTA VI Mobile** on iPhone. Free assets on
 - Night: 2 headlight cones and 2 spot lights on the player car; hard braking at 70 km/h leaves 28 skid marks and emits smoke particles.
 - Doors: Armory and Market open, player walks in and out, door closes again.
 - LOD groups in scene: 359 (hero car 3, palm 185, parked car LODGroup on every Visual).
+
+## IPA build
+- Workflow run `52629037114` (`build-ipa.yml`, `workflow_dispatch` on `main`, commit `2846bf7`): success. The Mac runner was given at once; steps 1 to 7 passed (version check 0.3.4 build 7, download of `xcode-project-2026-12-29-0-3-4`, level0 patch, Info.plist version, Xcode 26), `xcodebuild` succeeded, the unsigned IPA was packed and the `Publish v0.3.4` job attached it to the `v0.3.4` release.
+- Asset: `GTAVIMobile_v0.3.4.ipa`, 163,188,477 bytes, https://github.com/Tyty97299/GTA-VI-Mobile/releases/download/v0.3.4/GTAVIMobile_v0.3.4.ipa
+The first try (`52627297752`) failed in `xcodebuild`: the PC zip had skipped every folder named `build`, including `Il2CppOutputProject/IL2CPP/build`. It is logged in `docs/CI-FAILURES.md`.
 
 ## Not verified
 - The iOS IPA build itself (unsigned, needs the macOS runner) and the app running on a physical iPhone.
