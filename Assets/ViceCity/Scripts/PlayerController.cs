@@ -18,6 +18,8 @@ public class PlayerController : MonoBehaviour
 
     [Header("Health")]
     public float maxHealth = 100f;
+    [Header("Armor")]
+    public float maxArmor = 100f;
 
     private CharacterController cc;
     private float verticalVel;
@@ -41,6 +43,10 @@ public class PlayerController : MonoBehaviour
     public float Health { get; private set; }
     public float MaxHealth => maxHealth;
     public float HealthRatio => maxHealth > 0f ? Mathf.Clamp01(Health / maxHealth) : 0f;
+    /// <summary>Body armor from 0 to MaxArmor. It soaks up 70% of incoming damage until it breaks.</summary>
+    public float Armor { get; private set; }
+    public float MaxArmor => maxArmor;
+    public float ArmorRatio => maxArmor > 0f ? Mathf.Clamp01(Armor / maxArmor) : 0f;
     public bool IsDead => Health <= 0f;
     public float LastDamageTime { get; private set; } = -10f;
     /// <summary>Planar speed on foot in metres per second (0 while driving).</summary>
@@ -113,27 +119,29 @@ public class PlayerController : MonoBehaviour
         var kb = Keyboard.current;
         var pad = Gamepad.current;
 
+        // v0.3.0: no movement, jump or interact while the start menu, pause menu, phone or garage overlay is open.
+        bool allowInput = GameFlow.GameplayInput && !ShopMenuUI.IsOpen;
         Vector2 move = Vector2.zero;
-        if (kb != null)
+        if (allowInput)
         {
-            if (kb.wKey.isPressed) move.y += 1f;
-            if (kb.sKey.isPressed) move.y -= 1f;
-            if (kb.dKey.isPressed) move.x += 1f;
-            if (kb.aKey.isPressed) move.x -= 1f;
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed) move.y += 1f;
+                if (kb.sKey.isPressed) move.y -= 1f;
+                if (kb.dKey.isPressed) move.x += 1f;
+                if (kb.aKey.isPressed) move.x -= 1f;
+            }
+            if (pad != null)
+            {
+                Vector2 ls = pad.leftStick.ReadValue();
+                if (ls.sqrMagnitude > 0.04f) move += ls;
+            }
+            move += MobileTouchInput.Move;
         }
-        if (pad != null)
-        {
-            Vector2 ls = pad.leftStick.ReadValue();
-            if (ls.sqrMagnitude > 0.04f) move += ls;
-        }
-        move += MobileTouchInput.Move;
-        bool menuOpen = ShopMenuUI.IsOpen;
-        if (menuOpen) move = Vector2.zero;
         move = Vector2.ClampMagnitude(move, 1f);
 
-        bool run = (kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) || (pad != null && pad.leftShoulder.isPressed) || MobileTouchInput.Run;
-        bool jump = (kb != null && kb.spaceKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame) || MobileTouchInput.ConsumeJump();
-        if (menuOpen) jump = false;
+        bool run = allowInput && ((kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) || (pad != null && pad.leftShoulder.isPressed) || MobileTouchInput.Run);
+        bool jump = allowInput && ((kb != null && kb.spaceKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame) || MobileTouchInput.ConsumeJump());
 
         float camYaw = cameraTransform != null ? cameraTransform.eulerAngles.y : 0f;
         Vector3 dir = Quaternion.Euler(0f, camYaw, 0f) * new Vector3(move.x, 0f, move.y);
@@ -168,13 +176,13 @@ public class PlayerController : MonoBehaviour
 
         AnimateLimbs(move.magnitude, run);
 
-        bool interact = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract();
-        if (menuOpen) interact = false;
+        bool interact = allowInput && ((kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract());
         if (interact)
         {
             if (ShopSystem.Instance != null && ShopSystem.Instance.TryInteract(this)) { }
             else if (CanEnterCar && nearestCar != null) EnterCar(nearestCar);
-            else if (WorldMarkers.Instance != null) WorldMarkers.Instance.TryInteract(this);
+            else if (WorldMarkers.Instance != null && WorldMarkers.Instance.TryInteract(this)) { }
+            else if (MissionSystem.Instance != null) MissionSystem.Instance.TryInteract(this);
         }
 
         float dt = Time.deltaTime;
@@ -207,12 +215,30 @@ public class PlayerController : MonoBehaviour
     /// <summary>Small arm kick on a shot (called by WeaponSystem).</summary>
     public void KickAim() { aimKick = 1f; }
 
-    /// <summary>Lowers player health (police bullets, angry pedestrians).</summary>
+    /// <summary>Lowers player health (police bullets, angry pedestrians). Body armor soaks up 70% first.</summary>
     public void TakeDamage(float amount)
     {
         if (amount <= 0f || Health <= 0f) return;
+        if (Armor > 0f)
+        {
+            float absorbed = Mathf.Min(Armor, amount * 0.7f);
+            Armor -= absorbed;
+            amount -= absorbed;
+            if (Armor < 0.01f) Armor = 0f;
+        }
         Health = Mathf.Max(0f, Health - amount);
         LastDamageTime = Time.time;
+    }
+
+    /// <summary>Adds or removes body armor (clamped to 0..MaxArmor).</summary>
+    public void AddArmor(float amount)
+    {
+        Armor = Mathf.Clamp(Armor + amount, 0f, maxArmor);
+    }
+
+    public void ClearArmor()
+    {
+        Armor = 0f;
     }
 
     /// <summary>Restores health up to the maximum (food, drinks, bed).</summary>
@@ -326,6 +352,7 @@ public class PlayerController : MonoBehaviour
     {
         if (inCar) return;
         if (MobileTouchInput.Active) return;
+        if (!GameFlow.Playing || GameFlow.OverlayOpen || ShopMenuUI.IsOpen) return;
         if (ShopSystem.Instance != null && ShopSystem.Instance.CurrentPrompt.Length > 0)
         {
             GUI.Label(new Rect(20, Screen.height - 46, 760, 26), ShopSystem.Instance.CurrentPrompt);
@@ -334,6 +361,11 @@ public class PlayerController : MonoBehaviour
         if (WorldMarkers.Instance != null && WorldMarkers.Instance.CurrentPrompt.Length > 0)
         {
             GUI.Label(new Rect(20, Screen.height - 46, 760, 26), WorldMarkers.Instance.CurrentPrompt);
+            return;
+        }
+        if (MissionSystem.Instance != null && MissionSystem.Instance.CurrentPrompt.Length > 0)
+        {
+            GUI.Label(new Rect(20, Screen.height - 46, 760, 26), MissionSystem.Instance.CurrentPrompt);
             return;
         }
         if (nearestCar != null)

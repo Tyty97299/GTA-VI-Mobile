@@ -119,6 +119,74 @@ public class CarController : MonoBehaviour
         health = maxHealth;
     }
 
+    // ---------------------------------------------------------------- v0.3.0 paint (garage)
+
+    /// <summary>Paint names for the garage swatches. Index matches PaintColors and SetPaint.</summary>
+    public static readonly string[] PaintNames =
+    {
+        "SUNSET ORANGE", "MIDNIGHT BLACK", "PEARL WHITE", "VICE PINK", "NEON CYAN",
+        "ELECTRIC LIME", "ROYAL PURPLE", "GOLD RUSH", "CRIMSON", "OCEAN BLUE"
+    };
+
+    /// <summary>sRGB paint colours shown on the garage swatches.</summary>
+    public static readonly Color[] PaintColors =
+    {
+        new Color(1f, 0.31f, 0.165f), new Color(0.09f, 0.10f, 0.125f), new Color(0.93f, 0.94f, 0.96f), new Color(1f, 0.25f, 0.59f), new Color(0.12f, 0.78f, 0.92f),
+        new Color(0.55f, 0.92f, 0.27f), new Color(0.47f, 0.25f, 0.82f), new Color(0.92f, 0.73f, 0.25f), new Color(0.78f, 0.125f, 0.17f), new Color(0.12f, 0.35f, 0.78f)
+    };
+
+    public int PaintIndex { get; private set; }
+    public bool PaintChosen { get; private set; }
+    private MaterialPropertyBlock paintBlock;
+    private int[] paintIndices;
+
+    private void FindPaintIndices()
+    {
+        paintIndices = null;
+        if (tailRenderer == null) return;
+        Material[] mats = tailRenderer.sharedMaterials;
+        var list = new System.Collections.Generic.List<int>(2);
+        for (int i = 0; i < mats.Length; i++)
+        {
+            if (mats[i] == null) continue;
+            string n = mats[i].name;
+            if (n.IndexOf("Car_Body", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (n.IndexOf("Body2", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            list.Add(i);
+        }
+        paintIndices = list.ToArray();
+    }
+
+    /// <summary>Repaints the car body with garage paint index 0..9 (kept in a material property block).</summary>
+    public void SetPaint(int index)
+    {
+        index = Mathf.Clamp(index, 0, PaintColors.Length - 1);
+        if (paintIndices == null) FindPaintIndices();
+        if (paintIndices == null || paintIndices.Length == 0 || tailRenderer == null) return;
+        if (paintBlock == null) paintBlock = new MaterialPropertyBlock();
+        paintBlock.Clear();
+        paintBlock.SetColor("_BaseColor", PaintColors[index].linear);
+        for (int i = 0; i < paintIndices.Length; i++) tailRenderer.SetPropertyBlock(paintBlock, paintIndices[i]);
+        PaintIndex = index;
+        PaintChosen = true;
+    }
+
+    /// <summary>Restores a saved paint choice (used when loading a save).</summary>
+    public void RestorePaint(int index)
+    {
+        SetPaint(index);
+    }
+
+    /// <summary>Back to the factory paint.</summary>
+    public void ClearPaint()
+    {
+        PaintChosen = false;
+        PaintIndex = 0;
+        if (paintIndices == null) FindPaintIndices();
+        if (paintIndices != null && tailRenderer != null)
+            for (int i = 0; i < paintIndices.Length; i++) tailRenderer.SetPropertyBlock(null, paintIndices[i]);
+    }
+
     /// <summary>Stops the car at once and leaves it parked (used when the player respawns after a bust).</summary>
     public void ForceStop()
     {
@@ -390,6 +458,19 @@ public class CarController : MonoBehaviour
             throttle = aiThrottle;
             steerInput = aiSteer;
             handbrake = aiHandbrake;
+            UpdateTelemetry();
+            UpdateBody(dt: Time.deltaTime);
+            UpdateWheels();
+            UpdateTailLights();
+            return;
+        }
+
+        // v0.3.0: the pedals, steering and EXIT are off while the pause menu, phone or garage overlay is open.
+        if (!GameFlow.GameplayInput || ShopMenuUI.IsOpen)
+        {
+            throttle = 0f;
+            steerInput = 0f;
+            handbrake = false;
             UpdateTelemetry();
             UpdateBody(dt: Time.deltaTime);
             UpdateWheels();

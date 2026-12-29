@@ -169,8 +169,8 @@ public class WeaponSystem : MonoBehaviour
         if (cameraTransform == null) cameraTransform = player.cameraTransform;
         if (followCam == null) followCam = player.followCam;
 
-        // No shooting in a car, and no shooting while the touch menu is off.
-        bool canUse = !player.InCar && MobileTouchInput.Active && !ShopMenuUI.IsOpen;
+        // No shooting in a car, and no shooting while the touch menu is off, the game is paused, or a full-screen overlay is open.
+        bool canUse = !player.InCar && MobileTouchInput.Active && !ShopMenuUI.IsOpen && GameFlow.GameplayInput;
         if (!canUse)
         {
             if (poseActive || aiming || reloading || lockedTarget != null) ClearCombat();
@@ -301,6 +301,36 @@ public class WeaponSystem : MonoBehaviour
         SaveOwned();
         current = 0;
         reloading = false;
+        RefreshGunVisibility();
+    }
+
+    // ---------------------------------------------------------------- v0.3.0 save support
+
+    /// <summary>Bit mask of the owned weapons (bit 0 = pistol).</summary>
+    public int OwnedMask
+    {
+        get
+        {
+            int mask = 0;
+            for (int i = 0; i < owned.Length; i++) if (owned[i]) mask |= 1 << i;
+            return mask;
+        }
+    }
+
+    /// <summary>Applies a saved weapon mask and current weapon, then saves them to PlayerPrefs.</summary>
+    public void ApplyOwnedMask(int mask, int currentIndex)
+    {
+        for (int i = 0; i < owned.Length; i++)
+        {
+            owned[i] = i == 0 || ((mask >> i) & 1) == 1;
+            ammo[i] = Weapons[i].magSize;
+        }
+        SaveOwned();
+        PlayerPrefs.Save();
+        current = Mathf.Clamp(currentIndex, 0, Weapons.Length - 1);
+        if (!owned[current]) current = 0;
+        reloading = false;
+        lockedTarget = null;
         RefreshGunVisibility();
     }
 
@@ -501,6 +531,7 @@ public class WeaponSystem : MonoBehaviour
         }
 
         EmitMuzzleFlash(muzzlePos);
+        if (AudioDirector.Instance != null) AudioDirector.Instance.PlayShot(w.pellets > 1);
 
         // Gunfire is heard by pedestrians, watched by witnesses and raises the wanted level.
         WorldEvents.RaiseGunshot(muzzlePos, true);

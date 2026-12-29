@@ -175,4 +175,33 @@ public class PlayerOutfit : MonoBehaviour
         Apply(0);
         PlayerPrefs.Save();
     }
+
+    // ---------------------------------------------------------------- v0.3.0 save support
+
+    /// <summary>Bit mask of the owned outfits (bit 0 = default outfit).</summary>
+    public int OwnedMask
+    {
+        get
+        {
+            int mask = 0;
+            for (int i = 0; i < owned.Length; i++) if (owned[i]) mask |= 1 << i;
+            return mask;
+        }
+    }
+
+    /// <summary>Applies a saved outfit mask and current outfit, then saves them to PlayerPrefs.</summary>
+    public void ApplyMask(int mask, int currentIndex)
+    {
+        OwnedCount = 0;
+        for (int i = 0; i < owned.Length; i++)
+        {
+            owned[i] = i == 0 || ((mask >> i) & 1) == 1;
+            if (owned[i]) OwnedCount++;
+        }
+        int cur = Mathf.Clamp(currentIndex, 0, Outfits.Length - 1);
+        if (!owned[cur]) cur = 0;
+        SaveOwned();
+        Apply(cur);
+        PlayerPrefs.Save();
+    }
 }

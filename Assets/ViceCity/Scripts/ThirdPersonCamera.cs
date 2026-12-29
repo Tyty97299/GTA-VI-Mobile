@@ -68,19 +68,24 @@ public class ThirdPersonCamera : MonoBehaviour
         if (target == null) return;
         if (!initialised) SnapToTarget();
 
+        // v0.3.0: look is frozen in menus and overlays, and follows the Settings sensitivity / invert options.
+        bool allowLook = GameFlow.GameplayInput && !ShopMenuUI.IsOpen;
+        float lookScale = GameSettings.LookSensitivity;
+        float invert = GameSettings.InvertLook ? -1f : 1f;
         Vector2 look = Vector2.zero;
-        bool menuOpen = ShopMenuUI.IsOpen;
         var mouse = Mouse.current;
-        if (mouse != null && !MobileTouchInput.SuppressMouseLook && !menuOpen) look += mouse.delta.ReadValue() * 0.11f;
+        if (allowLook && mouse != null && !MobileTouchInput.SuppressMouseLook) look += mouse.delta.ReadValue() * 0.11f;
         var pad = Gamepad.current;
-        if (pad != null && !menuOpen) look += pad.rightStick.ReadValue() * 140f * Time.deltaTime;
+        if (allowLook && pad != null) look += pad.rightStick.ReadValue() * 140f * Time.deltaTime;
 
         // Touch drag on the right side of the screen (reference pixels -> degrees).
         Vector2 touchLook = MobileTouchInput.ConsumeLook();
-        if (menuOpen) touchLook = Vector2.zero;
-        yaw += touchLook.x * touchLookSensitivity;
-        pitch = Mathf.Clamp(pitch - touchLook.y * touchLookSensitivity, minPitch, maxPitch);
+        if (!allowLook) touchLook = Vector2.zero;
+        yaw += touchLook.x * touchLookSensitivity * lookScale;
+        pitch = Mathf.Clamp(pitch - touchLook.y * touchLookSensitivity * lookScale * invert, minPitch, maxPitch);
 
+        look *= lookScale;
+        if (invert < 0f) look.y = -look.y;
         yaw += look.x * sensitivity;
         pitch = Mathf.Clamp(pitch - look.y * sensitivity, minPitch, maxPitch);
 

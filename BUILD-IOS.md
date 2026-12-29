@@ -6,7 +6,7 @@ GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under
 
 `Assets/ViceCity/Editor/iPhoneBuildSetup.cs` (menu `ViceCity > iOS > ...`) applies these settings. It writes absolute values only, so you can run it again and again:
 
-- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.2.1`, build number `3`.
+- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.3.0`, build number `4`.
 - iPhone only (the touch UI is laid out for iPhone landscape), device SDK (arm64), IL2CPP, linear colour space. Metal is the only graphics API: Unity 6000.7 has no OpenGL ES for iOS, and the script sets the iOS graphics API list to Metal (`m_APIs: 10000000i`). After an export Unity ticks "Auto Graphics API" for iOS again; the result is still Metal only.
 - Orientation: landscape left and right only. Full screen on.
 - App icon `Assets/ViceCity/Branding/AppIcon_1024.png` (pink/teal sunset, palm silhouette, RGB, no alpha) on every iPhone icon slot.

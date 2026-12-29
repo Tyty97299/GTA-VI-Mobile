@@ -134,6 +134,7 @@ public class ShopMenuUI : MonoBehaviour
     private void Update()
     {
         if (!IsOpen) return;
+        if (!GameFlow.Playing) { Close(); return; }
 
         if (Time.unscaledTime - openedAt < 0.12f) return;
 

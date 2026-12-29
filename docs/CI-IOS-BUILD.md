@@ -6,7 +6,7 @@ The workflow is `.github/workflows/build-ipa.yml` in the private repository `Tyt
 
 ## What the workflow does
 
-1. Reads the app version from `ProjectSettings/ProjectSettings.asset` (`bundleVersion`). Today this is `0.2.0`.
+1. Reads the app version from `ProjectSettings/ProjectSettings.asset` (`bundleVersion`). Today this is `0.3.0`.
 2. Selects Xcode 26 on the runner. Unity 6000.7 needs Xcode 26 or later.
 3. Installs Unity `6000.7.1f1` (Apple Silicon) and the iOS Build Support module from Unity's official installer files. It does not use Unity Hub: Unity Hub 4 no longer accepts headless install commands, so the runner downloads the two fixed installer files for this exact version and installs them with the macOS installer. This is the same method that works on a clean macOS runner without signing in to Hub.
 4. Activates your Unity licence with the repository secrets.

@@ -9,12 +9,14 @@ public static class ShootingBootstrap
 {
     // Offsets from the player spawn point (12.3, 0.22, -88). All on the near side of the boulevard,
     // 4-7 m in front of the spawn and well clear of the parked sports car (at x 4.6, z -76).
+    // v0.3.0: the four practice targets stand on the beach sand east of the spawn, so the promenade
+    // (and the new MISSION BOARD beside the spawn) stays clear.
     private static readonly Vector3[] DummyOffsets =
     {
-        new Vector3(0f, 0f, 4.6f),
-        new Vector3(3.6f, 0f, 3.4f),
-        new Vector3(-3.3f, 0f, 2.9f),
-        new Vector3(6.4f, 0f, 2.2f)
+        new Vector3(10.5f, 0f, 6.0f),
+        new Vector3(12.8f, 0f, 2.4f),
+        new Vector3(10.0f, 0f, -1.2f),
+        new Vector3(14.2f, 0f, -3.6f)
     };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

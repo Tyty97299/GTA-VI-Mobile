@@ -2,23 +2,28 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Game HUD (always on in play mode): cash, health, car condition, wanted stars, police status,
-/// outcome banner, money toast and the marker prompt. Built once at runtime; texts and colours
-/// only change when a value changes, so there is no garbage per frame.
+/// Game HUD (shown while playing): cash, health, armor and car condition bars beside the minimap,
+/// wanted stars and police status at the top centre, the active mission objective and timer, the
+/// outcome / mission banner, the money toast, the notification line and the context prompt.
+/// Built once at runtime; texts and colours only change when a value changes, so there is no
+/// garbage per frame.
 /// </summary>
 [DisallowMultipleComponent]
 public class GameHUD : MonoBehaviour
 {
     private const float RefWidth = 1920f;
     private const float RefHeight = 1080f;
+    private const float LeftX = 332f;           // starts right of the minimap (22 + 292) with a gap
 
     private static readonly Color Gold = new Color(1f, 0.82f, 0.22f, 1f);
     private static readonly Color StarOff = new Color(0.05f, 0.07f, 0.12f, 0.55f);
     private static readonly Color StarOn = new Color(1f, 0.84f, 0.20f, 1f);
     private static readonly Color CashColor = new Color(0.45f, 0.95f, 0.55f, 1f);
+    private static readonly Color ArmorColor = new Color(0.42f, 0.78f, 1f, 1f);
     private static readonly Color TextColor = new Color(1f, 1f, 1f, 0.96f);
     private static readonly Color WarnColor = new Color(1f, 0.42f, 0.36f, 1f);
     private static readonly Color HideColor = new Color(0.55f, 0.85f, 1f, 1f);
+    private static readonly Color SoftWhite = new Color(0.92f, 0.95f, 1f, 0.95f);
 
     private Canvas canvas;
     private Font font;
@@ -27,8 +32,11 @@ public class GameHUD : MonoBehaviour
 
     private Text cashText;
     private Text healthLabel;
-    private Image healthFill;
+    private Image healthBg, healthFill;
     private RectTransform healthFillRt;
+    private Text armorLabel;
+    private Image armorBg, armorFill;
+    private RectTransform armorFillRt;
     private Text carLabel;
     private Image carFill;
     private RectTransform carFillRt;
@@ -38,19 +46,31 @@ public class GameHUD : MonoBehaviour
     private Text bannerText;
     private Text toastText;
     private Text promptText;
+    private Text notifyText;
+    private RectTransform objectiveRoot;
+    private Text objectiveText, timerText;
+    private Image objectiveFill;
 
     private PlayerController player;
     private int lastCash = int.MinValue;
     private int lastStars = -1;
     private int lastHealth = int.MinValue;
+    private int lastArmor = int.MinValue;
     private int lastCarHealth = int.MinValue;
     private bool lastInCar;
+    private bool lastArmorShown;
+    private bool lastObjectiveShown;
     private string lastStatus = null;
     private string lastBanner = null;
     private string lastToast = null;
     private string lastPrompt = null;
+    private string lastNotify = null;
+    private string lastObjective = null;
+    private string lastTimer = null;
+    private int lastTimerSeconds = int.MinValue;
     private bool lastHide;
     private bool lastCarBarShown;
+    private bool lastClockFast;
 
     private void Awake()
     {
@@ -94,56 +114,87 @@ public class GameHUD : MonoBehaviour
         safe.offsetMax = Vector2.zero;
 
         // ---- wanted stars (top centre)
-        const float starSize = 62f;
+        const float starSize = 58f;
         const float starGap = 8f;
         float rowWidth = WantedSystem.MaxStars * starSize + (WantedSystem.MaxStars - 1) * starGap;
-        var starRow = MakeRect("Stars", safe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(rowWidth, starSize));
+        var starRow = MakeRect("Stars", safe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(rowWidth, starSize));
         for (int i = 0; i < stars.Length; i++)
         {
             var img = MakeImage(starRow, "Star" + i, new Vector2((i - (stars.Length - 1) * 0.5f) * (starSize + starGap), 0f), new Vector2(starSize, starSize), StarOff);
             img.sprite = starSprite;
             stars[i] = img;
         }
-        statusText = MakeText(safe, "Status", "", 28, Gold, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(900f, 36f), TextAnchor.MiddleCenter);
+        statusText = MakeText(safe, "Status", "", 26, Gold, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(1100f, 34f), TextAnchor.MiddleCenter);
 
-        // ---- cash / health (top left, under the touch hint line)
-        cashText = MakeText(safe, "Cash", "$0", 46, CashColor, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -46f), new Vector2(420f, 56f), TextAnchor.MiddleLeft);
+        // ---- mission objective pill (under the police status)
+        objectiveRoot = MakeRect("Objective", safe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -114f), new Vector2(880f, 50f));
+        objectiveFill = objectiveRoot.gameObject.AddComponent<Image>();
+        objectiveFill.sprite = GlassUI.RoundFill;
+        objectiveFill.type = Image.Type.Sliced;
+        objectiveFill.color = new Color(0.04f, 0.055f, 0.13f, 0.66f);
+        objectiveFill.raycastTarget = false;
+        var objStroke = GlassUI.Image(objectiveRoot, "Stroke", GlassUI.RoundStroke, new Color(1f, 0.82f, 0.28f, 0.55f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 50f));
+        GlassUI.Image(objectiveRoot, "Dot", GlassUI.Disc, Gold, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(24f, 0f), new Vector2(14f, 14f)).type = Image.Type.Simple;
+        objectiveText = MakeText(objectiveRoot, "Text", "", 24, SoftWhite, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-36f, 0f), new Vector2(760f, 40f), TextAnchor.MiddleCenter);
+        timerText = MakeText(objectiveRoot, "Timer", "", 26, Gold, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(150f, 40f), TextAnchor.MiddleRight);
+        objectiveRoot.gameObject.SetActive(false);
 
-        healthLabel = MakeText(safe, "HealthLabel", "HEALTH", 20, new Color(1f, 1f, 1f, 0.85f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -104f), new Vector2(120f, 26f), TextAnchor.MiddleLeft);
-        var healthBg = MakeImage(safe, "HealthBg", new Vector2(175f, -138f), new Vector2(290f, 20f), new Color(0.02f, 0.03f, 0.06f, 0.7f));
+        // ---- cash / health / armor / car cluster, right of the minimap
+        cashText = MakeText(safe, "Cash", "$0", 44, CashColor, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LeftX, -14f), new Vector2(420f, 52f), TextAnchor.MiddleLeft);
+
+        healthLabel = MakeText(safe, "HealthLabel", "HEALTH", 20, new Color(1f, 1f, 1f, 0.88f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LeftX + 2f, -76f), new Vector2(200f, 24f), TextAnchor.MiddleLeft);
+        healthBg = MakeImage(safe, "HealthBg", new Vector2(LeftX, -100f), new Vector2(240f, 16f), new Color(0.02f, 0.03f, 0.06f, 0.72f));
         healthBg.rectTransform.anchorMin = new Vector2(0f, 1f);
         healthBg.rectTransform.anchorMax = new Vector2(0f, 1f);
         healthBg.rectTransform.pivot = new Vector2(0f, 1f);
-        healthBg.rectTransform.anchoredPosition = new Vector2(30f, -128f);
-        healthFill = MakeImage(healthBg.rectTransform, "HealthFill", Vector2.zero, new Vector2(286f, 16f), CashColor);
+        healthFill = MakeImage(healthBg.rectTransform, "HealthFill", Vector2.zero, new Vector2(236f, 12f), CashColor);
         healthFillRt = healthFill.rectTransform;
         healthFillRt.anchorMin = new Vector2(0f, 0.5f);
         healthFillRt.anchorMax = new Vector2(0f, 0.5f);
         healthFillRt.pivot = new Vector2(0f, 0.5f);
         healthFillRt.anchoredPosition = new Vector2(2f, 0f);
-        healthFillRt.sizeDelta = new Vector2(286f, 16f);
+        healthFillRt.sizeDelta = new Vector2(236f, 12f);
 
-        carLabel = MakeText(safe, "CarLabel", "CAR", 20, new Color(1f, 1f, 1f, 0.85f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -156f), new Vector2(120f, 26f), TextAnchor.MiddleLeft);
-        carBg = MakeImage(safe, "CarBg", new Vector2(175f, -190f), new Vector2(290f, 20f), new Color(0.02f, 0.03f, 0.06f, 0.7f));
+        armorLabel = MakeText(safe, "ArmorLabel", "ARMOR", 20, new Color(0.82f, 0.92f, 1f, 0.9f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LeftX + 2f, -120f), new Vector2(200f, 24f), TextAnchor.MiddleLeft);
+        armorBg = MakeImage(safe, "ArmorBg", new Vector2(LeftX, -144f), new Vector2(240f, 14f), new Color(0.02f, 0.03f, 0.06f, 0.72f));
+        armorBg.rectTransform.anchorMin = new Vector2(0f, 1f);
+        armorBg.rectTransform.anchorMax = new Vector2(0f, 1f);
+        armorBg.rectTransform.pivot = new Vector2(0f, 1f);
+        armorFill = MakeImage(armorBg.rectTransform, "ArmorFill", Vector2.zero, new Vector2(236f, 10f), ArmorColor);
+        armorFillRt = armorFill.rectTransform;
+        armorFillRt.anchorMin = new Vector2(0f, 0.5f);
+        armorFillRt.anchorMax = new Vector2(0f, 0.5f);
+        armorFillRt.pivot = new Vector2(0f, 0.5f);
+        armorFillRt.anchoredPosition = new Vector2(2f, 0f);
+        armorFillRt.sizeDelta = new Vector2(236f, 10f);
+        armorBg.gameObject.SetActive(false);
+        armorLabel.gameObject.SetActive(false);
+
+        carLabel = MakeText(safe, "CarLabel", "CAR", 20, new Color(1f, 1f, 1f, 0.88f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LeftX + 2f, -164f), new Vector2(200f, 24f), TextAnchor.MiddleLeft);
+        carBg = MakeImage(safe, "CarBg", new Vector2(LeftX, -188f), new Vector2(240f, 14f), new Color(0.02f, 0.03f, 0.06f, 0.72f));
         carBg.rectTransform.anchorMin = new Vector2(0f, 1f);
         carBg.rectTransform.anchorMax = new Vector2(0f, 1f);
         carBg.rectTransform.pivot = new Vector2(0f, 1f);
-        carBg.rectTransform.anchoredPosition = new Vector2(30f, -180f);
-        carFill = MakeImage(carBg.rectTransform, "CarFill", Vector2.zero, new Vector2(286f, 16f), new Color(0.35f, 0.85f, 1f, 1f));
+        carFill = MakeImage(carBg.rectTransform, "CarFill", Vector2.zero, new Vector2(236f, 10f), new Color(0.35f, 0.85f, 1f, 1f));
         carFillRt = carFill.rectTransform;
         carFillRt.anchorMin = new Vector2(0f, 0.5f);
         carFillRt.anchorMax = new Vector2(0f, 0.5f);
         carFillRt.pivot = new Vector2(0f, 0.5f);
         carFillRt.anchoredPosition = new Vector2(2f, 0f);
-        carFillRt.sizeDelta = new Vector2(286f, 16f);
+        carFillRt.sizeDelta = new Vector2(236f, 10f);
         carBg.gameObject.SetActive(false);
         carLabel.gameObject.SetActive(false);
 
-        toastText = MakeText(safe, "Toast", "", 28, Gold, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -208f), new Vector2(760f, 38f), TextAnchor.MiddleLeft);
+        toastText = MakeText(safe, "Toast", "", 26, Gold, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LeftX + 2f, -212f), new Vector2(760f, 36f), TextAnchor.MiddleLeft);
 
-        bannerText = MakeText(safe, "Banner", "", 60, Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(1200f, 80f), TextAnchor.MiddleCenter);
+        // ---- centre banner, notification line, prompt
+        bannerText = MakeText(safe, "Banner", "", 58, Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 170f), new Vector2(1500f, 80f), TextAnchor.MiddleCenter);
+        var bs = bannerText.GetComponent<Outline>();
+        if (bs == null) bs = bannerText.gameObject.AddComponent<Outline>();
+        bs.effectColor = new Color(0f, 0f, 0f, 0.7f); bs.effectDistance = new Vector2(2f, -2f);
 
-        promptText = MakeText(safe, "Prompt", "", 32, TextColor, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(1200f, 44f), TextAnchor.MiddleCenter);
+        notifyText = MakeText(safe, "Notify", "", 30, Color.white, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 104f), new Vector2(1400f, 42f), TextAnchor.MiddleCenter);
+        promptText = MakeText(safe, "Prompt", "", 32, TextColor, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 152f), new Vector2(1300f, 44f), TextAnchor.MiddleCenter);
     }
 
     private void SetCarBarVisible(bool visible)
@@ -154,10 +205,29 @@ public class GameHUD : MonoBehaviour
         if (carLabel != null) carLabel.gameObject.SetActive(visible);
     }
 
+    private void ApplySafeArea()
+    {
+        Transform safe = canvas.transform.Find("SafeArea");
+        if (safe == null) return;
+        var rt = (RectTransform)safe;
+        Rect sa = Screen.safeArea;
+        float w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
+        Vector2 min = new Vector2(sa.xMin / w, sa.yMin / h), max = new Vector2(sa.xMax / w, sa.yMax / h);
+        if (rt.anchorMin != min) rt.anchorMin = min;
+        if (rt.anchorMax != max) rt.anchorMax = max;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+    }
+
     private void Update()
     {
         if (player == null) player = FindAnyObjectByType<PlayerController>();
         if (player == null || canvas == null) return;
+
+        bool playing = GameFlow.Playing;
+        if (canvas.enabled != playing) canvas.enabled = playing;
+        if (!playing) return;
+        ApplySafeArea();
 
         MoneySystem money = MoneySystem.Instance;
         WantedSystem wanted = WantedSystem.Instance;
@@ -175,13 +245,33 @@ public class GameHUD : MonoBehaviour
         if (hp != lastHealth)
         {
             lastHealth = hp;
-            healthFillRt.sizeDelta = new Vector2(Mathf.Max(0f, 286f * (hp / 100f)), 16f);
+            healthFillRt.sizeDelta = new Vector2(Mathf.Max(0f, 236f * (hp / 100f)), 12f);
             healthFill.color = hp > 55 ? CashColor : (hp > 25 ? Gold : WarnColor);
             healthLabel.text = "HEALTH " + Mathf.CeilToInt(player.Health);
         }
 
-        // ---- car condition bar (only while driving)
+        // ---- armor (shown while the player has armor or is driving a car)
         bool inCar = player.InCar && player.car != null;
+        int armor = Mathf.CeilToInt(player.Armor);
+        bool showArmor = armor > 0 || inCar;
+        if (showArmor != lastArmorShown)
+        {
+            // Layout: the car bar sits at -152 when armor is hidden, and at -194 (with the toast pushed down) when shown.
+            lastArmorShown = showArmor;
+            if (armorBg.gameObject.activeSelf != showArmor) { armorBg.gameObject.SetActive(showArmor); armorLabel.gameObject.SetActive(showArmor); }
+            carLabel.rectTransform.anchoredPosition = new Vector2(LeftX + 2f, showArmor ? -206f : -164f);
+            carBg.rectTransform.anchoredPosition = new Vector2(LeftX, showArmor ? -230f : -188f);
+            toastText.rectTransform.anchoredPosition = new Vector2(LeftX + 2f, showArmor ? -256f : -212f);
+        }
+        if (armor != lastArmor)
+        {
+            lastArmor = armor;
+            armorFillRt.sizeDelta = new Vector2(Mathf.Max(0f, 236f * player.ArmorRatio), 10f);
+            armorLabel.text = "ARMOR " + armor;
+            armorFill.color = ArmorColor;
+        }
+
+        // ---- car condition bar (only while driving)
         SetCarBarVisible(inCar);
         if (inCar)
         {
@@ -189,7 +279,7 @@ public class GameHUD : MonoBehaviour
             if (ch != lastCarHealth || inCar != lastInCar)
             {
                 lastCarHealth = ch;
-                carFillRt.sizeDelta = new Vector2(Mathf.Max(0f, 286f * (ch / 100f)), 16f);
+                carFillRt.sizeDelta = new Vector2(Mathf.Max(0f, 236f * (ch / 100f)), 10f);
                 carFill.color = ch > 45 ? new Color(0.35f, 0.85f, 1f, 1f) : WarnColor;
                 carLabel.text = player.car.Wrecked ? "CAR WRECKED" : "CAR " + ch + "%";
             }
@@ -206,7 +296,6 @@ public class GameHUD : MonoBehaviour
         }
         if (wantedStars > 0)
         {
-            // Flash softly while the police are actively searching.
             float pulse = wanted.PoliceSight ? 0.75f + 0.25f * Mathf.Sin(Time.time * 10f) : 1f;
             Color on = new Color(StarOn.r, StarOn.g, StarOn.b, pulse);
             for (int i = 0; i < wantedStars && i < stars.Length; i++) stars[i].color = on;
@@ -228,13 +317,62 @@ public class GameHUD : MonoBehaviour
             statusText.color = wanted != null && wanted.PoliceSight ? WarnColor : (hide ? HideColor : Gold);
         }
 
-        // ---- banner
-        string banner = wanted != null ? wanted.BannerText : "";
+        // ---- mission objective and timer
+        MissionSystem ms = MissionSystem.Instance;
+        bool objectiveShown = ms != null && ms.HasActive;
+        if (objectiveShown != lastObjectiveShown || objectiveRoot.gameObject.activeSelf != objectiveShown)
+        {
+            lastObjectiveShown = objectiveShown;
+            objectiveRoot.gameObject.SetActive(objectiveShown);
+        }
+        if (objectiveShown)
+        {
+            string obj = ms.ObjectiveText;
+            if (obj != lastObjective)
+            {
+                lastObjective = obj;
+                objectiveText.text = obj.Length > 62 ? obj.Substring(0, 61) + "." : obj;
+            }
+            bool hasTimer = ms.TimeLeft >= 0f;
+            if (timerText.gameObject.activeSelf != hasTimer) timerText.gameObject.SetActive(hasTimer);
+            if (hasTimer)
+            {
+                int secs = Mathf.CeilToInt(ms.TimeLeft);
+                if (secs != lastTimerSeconds)
+                {
+                    lastTimerSeconds = secs;
+                    timerText.text = (secs / 60) + ":" + (secs % 60).ToString("00");
+                    timerText.color = secs <= 20 ? WarnColor : Gold;
+                }
+                bool fast = secs <= 20;
+                if (fast != lastClockFast || lastTimer == null)
+                {
+                    lastClockFast = fast;
+                    objectiveFill.color = fast ? new Color(0.22f, 0.05f, 0.07f, 0.72f) : new Color(0.04f, 0.055f, 0.13f, 0.66f);
+                }
+                lastTimer = "on";
+            }
+            else lastTimer = null;
+        }
+
+        // ---- banner (mission banners win over the police outcome banner)
+        string banner = "";
+        Color bannerCol = Gold;
+        if (ms != null && Time.unscaledTime < ms.BannerUntil)
+        {
+            banner = ms.BannerText;
+            bannerCol = ms.BannerColor;
+        }
+        else if (wanted != null)
+        {
+            banner = wanted.BannerText;
+            bannerCol = banner.StartsWith("BUSTED") || banner.StartsWith("WASTED") ? WarnColor : (banner.StartsWith("ESCAPED") ? CashColor : Gold);
+        }
         if (banner != lastBanner)
         {
             lastBanner = banner;
             bannerText.text = banner;
-            bannerText.color = banner.StartsWith("BUSTED") || banner.StartsWith("WASTED") ? WarnColor : (banner.StartsWith("ESCAPED") ? CashColor : Gold);
+            bannerText.color = bannerCol;
         }
 
         // ---- money toast
@@ -246,9 +384,19 @@ public class GameHUD : MonoBehaviour
             toastText.color = money != null && money.LastChangeAmount < 0 ? WarnColor : CashColor;
         }
 
-        // ---- marker prompt
+        // ---- notification line (tokens, pickups, saved game, radio)
+        string notify = HudNotify.Current;
+        if (notify != lastNotify)
+        {
+            lastNotify = notify;
+            notifyText.text = notify;
+            notifyText.color = HudNotify.Color;
+        }
+
+        // ---- context prompt
         string prompt = ShopSystem.Instance != null ? ShopSystem.Instance.CurrentPrompt : "";
         if (prompt.Length == 0 && WorldMarkers.Instance != null) prompt = WorldMarkers.Instance.CurrentPrompt;
+        if (prompt.Length == 0 && ms != null) prompt = ms.CurrentPrompt;
         if (prompt != lastPrompt)
         {
             lastPrompt = prompt;

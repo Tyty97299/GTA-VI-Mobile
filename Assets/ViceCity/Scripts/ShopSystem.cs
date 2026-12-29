@@ -122,6 +122,14 @@ public class ShopSystem : MonoBehaviour
 
         if (ShopMenuUI.IsOpen)
         {
+            if (!GameFlow.Playing) CloseMenu();
+            prompt = "";
+            currentSpot = null;
+            currentDoor = null;
+            return;
+        }
+        if (!GameFlow.Playing)
+        {
             prompt = "";
             currentSpot = null;
             currentDoor = null;

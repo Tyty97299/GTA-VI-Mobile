@@ -222,6 +222,7 @@ public class WantedSystem : MonoBehaviour
         if (PoliceSpawner.Instance != null) PoliceSpawner.Instance.ResetAll();
         player.ResetToSafeSpot(SafeSpot);
         player.HealFull();
+        player.ClearArmor();
     }
 
     /// <summary>Clears the wanted level without a reward (used by tests and by a scripted clear).</summary>

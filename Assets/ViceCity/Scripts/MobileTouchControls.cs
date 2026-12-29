@@ -162,27 +162,28 @@ public class MobileTouchControls : MonoBehaviour
     private const float RefHeight = 1080f;
     private const float Margin = 34f;
 
-    private const float JoystickDiameter = 310f;
+    // v0.3.0: larger buttons for the iPhone 15 Pro screen; Settings > touch button size scales them 85%..130%.
+    private const float JoystickDiameter = 320f;
     private const float JoystickRadius = JoystickDiameter * 0.5f;
-    private const float KnobDiameter = 132f;
+    private const float KnobDiameter = 136f;
     private const float KnobTravel = JoystickRadius - KnobDiameter * 0.5f - 10f;
     private const float InputRadius = 128f;
     private const float StickDeadzone = 0.16f;
     private const float RunThreshold = 0.86f;
     private const float SteerDeadzone = 0.12f;
 
-    private const float MainSlotDiameter = 208f;   // JUMP on foot / GAS in the car
-    private const float CarButtonDiameter = 158f;  // ENTER / EXIT
-    private const float BrakeDiameter = 168f;
-    private const float HandbrakeDiameter = 144f;
-    private const float ButtonGap = 26f;
+    private const float MainSlotDiameter = 224f;   // JUMP on foot / GAS in the car
+    private const float CarButtonDiameter = 172f;  // ENTER / EXIT
+    private const float BrakeDiameter = 184f;
+    private const float HandbrakeDiameter = 156f;
+    private const float ButtonGap = 24f;
 
     private const int DiscSize = 256;
     private const int NoPointer = int.MinValue;
     private const int MousePointerId = -1000;
 
     // ---- colours
-    private static readonly Color FillColor = new Color(0.035f, 0.055f, 0.095f, 0.56f);
+    private static readonly Color FillColor = new Color(0.035f, 0.055f, 0.095f, 0.62f);
     private static readonly Color TextColor = new Color(1f, 1f, 1f, 0.97f);
     private static readonly Color PressedText = new Color(0.03f, 0.05f, 0.09f, 1f);
     private static readonly Color AccentJump = new Color(0.20f, 0.90f, 0.96f, 1f);       // cyan
@@ -204,6 +205,8 @@ public class MobileTouchControls : MonoBehaviour
         public Text label;
         public Color accent;
         public float radius;
+        public float baseDiameter;
+        public Vector2 slotOffset;
         public bool visible = true;
         public bool dimmed;
         public int pointerId = NoPointer;
@@ -274,8 +277,12 @@ public class MobileTouchControls : MonoBehaviour
 
     private Vector2 joystickCenter;       // screen pixels
     private float joystickZoneRight;
+    private float joystickZoneLeft;
     private float joystickZoneTop;
     private float scaleFactor = 1f;       // reference pixels -> screen pixels
+    private float touchScale = 1f;        // GameSettings.TouchScale
+    private bool mirrored;                // GameSettings.TouchLayout == 1 (stick on the right)
+    private int layoutVersion = -1;
 
     private void Awake()
     {
@@ -328,6 +335,11 @@ public class MobileTouchControls : MonoBehaviour
         else if (!wantVisible && uiActive) Deactivate();
         if (!uiActive) return;
 
+        if (layoutVersion != GameSettings.Version)
+        {
+            layoutVersion = GameSettings.Version;
+            ApplyLayout();
+        }
         UpdateSafeArea();
         UpdateMode();
         UpdatePointerInput();
@@ -361,6 +373,7 @@ public class MobileTouchControls : MonoBehaviour
 
     private bool ComputeVisibility()
     {
+        if (!GameFlow.TouchAllowed) return false;   // hidden in the start menu, pause menu, phone and garage
         if (userToggle < 0) return false;
         if (userToggle > 0) return true;
 
@@ -452,8 +465,9 @@ public class MobileTouchControls : MonoBehaviour
         scaleFactor = Mathf.Max(0.01f, canvas.scaleFactor);
 
         joystickCenter = RectTransformUtility.WorldToScreenPoint(null, joystickRoot.position);
-        float zone = (JoystickRadius + 100f) * scaleFactor;
+        float zone = (JoystickRadius + 96f) * touchScale * scaleFactor;
         joystickZoneRight = joystickCenter.x + zone;
+        joystickZoneLeft = joystickCenter.x - zone;
         joystickZoneTop = joystickCenter.y + zone;
 
         RefreshButtonGeometry(jumpButton);
@@ -478,8 +492,8 @@ public class MobileTouchControls : MonoBehaviour
 
     private void UpdatePointerInput()
     {
-        // The shop / wardrobe menu reads taps itself: drop every touch pointer while it is open.
-        if (ShopMenuUI.IsOpen)
+        // The shop / wardrobe menu and every full-screen overlay read taps themselves: drop touch pointers.
+        if (ShopMenuUI.IsOpen || !GameFlow.TouchAllowed)
         {
             if (pointers.Count > 0) ReleaseAllPointers();
             return;
@@ -530,6 +544,8 @@ public class MobileTouchControls : MonoBehaviour
     private void PointerDown(int id, Vector2 pos)
     {
         if (FindPointer(id) != null) return;
+        // Leave the small PHONE / PAUSE quick buttons to the menu system.
+        if (MenuSystem.HudButtonsContain(pos)) return;
 
         // 1. Buttons first.
         TouchButton hit = HitTestButton(pos);
@@ -550,8 +566,8 @@ public class MobileTouchControls : MonoBehaviour
             return;
         }
 
-        // 2. Bottom-left zone: virtual joystick.
-        if (pos.x <= joystickZoneRight && pos.y <= joystickZoneTop)
+        // 2. Lower corner zone (left by default, right when mirrored): virtual joystick.
+        if (pos.y <= joystickZoneTop && (mirrored ? pos.x >= joystickZoneLeft : pos.x <= joystickZoneRight))
         {
             if (joystickPointerId == NoPointer)
             {
@@ -637,7 +653,7 @@ public class MobileTouchControls : MonoBehaviour
 
     private void UpdateJoystick(Vector2 pos)
     {
-        float radiusScreen = Mathf.Max(1f, InputRadius * scaleFactor);
+        float radiusScreen = Mathf.Max(1f, InputRadius * touchScale * scaleFactor);
         Vector2 raw = (pos - joystickCenter) / radiusScreen;
         float mag = raw.magnitude;
         if (mag > 1f) raw /= mag;
@@ -681,7 +697,51 @@ public class MobileTouchControls : MonoBehaviour
         SetButtonVisible(gasButton, driving);
         SetButtonVisible(brakeButton, driving);
         SetButtonVisible(handbrakeButton, driving);
-        if (carButton != null) carButton.root.anchoredPosition = driving ? carSlotPos : enterFootSlotPos;
+        PlaceButton(carButton, driving ? carSlotPos : enterFootSlotPos);
+    }
+
+    /// <summary>Puts a button at a corner slot (x = distance from the side edge), flipped when mirrored.</summary>
+    private void PlaceButton(TouchButton b, Vector2 slot)
+    {
+        if (b == null) return;
+        b.slotOffset = new Vector2(Mathf.Abs(slot.x), slot.y);
+        b.root.anchoredPosition = new Vector2((mirrored ? 1f : -1f) * b.slotOffset.x, b.slotOffset.y);
+    }
+
+    /// <summary>Applies the Settings touch size and left / right handed layout to the whole control set.</summary>
+    private void ApplyLayout()
+    {
+        if (!built) return;
+        touchScale = Mathf.Clamp(GameSettings.TouchScale, 0.85f, 1.30f);
+        mirrored = GameSettings.TouchLayout == 1;
+
+        joystickRoot.anchorMin = joystickRoot.anchorMax = mirrored ? new Vector2(1f, 0f) : new Vector2(0f, 0f);
+        float jx = Margin + JoystickRadius;
+        joystickRoot.anchoredPosition = new Vector2(mirrored ? -jx : jx, jx);
+        joystickRoot.localScale = new Vector3(touchScale, touchScale, 1f);
+
+        Vector2 anchor = mirrored ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
+        ApplyButtonLayout(jumpButton, anchor);
+        ApplyButtonLayout(carButton, anchor);
+        ApplyButtonLayout(gasButton, anchor);
+        ApplyButtonLayout(brakeButton, anchor);
+        ApplyButtonLayout(handbrakeButton, anchor);
+        ApplyButtonLayout(fireButton, anchor);
+        ApplyButtonLayout(aimButton, anchor);
+        ApplyButtonLayout(reloadButton, anchor);
+        ApplyButtonLayout(switchButton, anchor);
+
+        Canvas.ForceUpdateCanvases();
+        RefreshGeometry();
+    }
+
+    private void ApplyButtonLayout(TouchButton b, Vector2 anchor)
+    {
+        if (b == null) return;
+        b.root.anchorMin = b.root.anchorMax = anchor;
+        PlaceButton(b, b.slotOffset);
+        b.root.localScale = new Vector3(touchScale, touchScale, 1f);
+        b.radius = b.baseDiameter * 0.5f * touchScale;
     }
 
     private void SetButtonVisible(TouchButton b, bool visible)
@@ -781,6 +841,8 @@ public class MobileTouchControls : MonoBehaviour
             string action = ShopSystem.Instance != null ? ShopSystem.Instance.ActionLabel : "";
             bool canEnter = player != null && player.CanEnterCar;
             bool jack = canEnter && player.NearDriverCar;
+            string markerPrompt = WorldMarkers.Instance != null ? WorldMarkers.Instance.CurrentPrompt : "";
+            string missionPrompt = MissionSystem.Instance != null ? MissionSystem.Instance.CurrentPrompt : "";
             if (action.Length > 0)
             {
                 carButton.dimmed = false;
@@ -790,6 +852,16 @@ public class MobileTouchControls : MonoBehaviour
             {
                 carButton.dimmed = false;
                 SetText(carButton.label, jack ? "JACK" : "ENTER");
+            }
+            else if (markerPrompt.Length > 0)
+            {
+                carButton.dimmed = false;
+                SetText(carButton.label, "USE");
+            }
+            else if (missionPrompt.Length > 0)
+            {
+                carButton.dimmed = false;
+                SetText(carButton.label, "MISSIONS");
             }
             else
             {
@@ -809,7 +881,7 @@ public class MobileTouchControls : MonoBehaviour
         UpdateButton(switchButton);
     }
 
-    private static void UpdateButton(TouchButton b)
+    private void UpdateButton(TouchButton b)
     {
         if (b == null || !b.visible) return;
 
@@ -838,7 +910,7 @@ public class MobileTouchControls : MonoBehaviour
         b.ring.color = ring;
         b.label.color = text;
 
-        float s = pressed && !b.dimmed ? 0.94f : 1f;
+        float s = (pressed && !b.dimmed ? 0.94f : 1f) * touchScale;
         if (!Mathf.Approximately(b.root.localScale.x, s)) b.root.localScale = new Vector3(s, s, 1f);
     }
 
@@ -940,6 +1012,8 @@ public class MobileTouchControls : MonoBehaviour
         var b = new TouchButton();
         b.accent = accent;
         b.radius = diameter * 0.5f;
+        b.baseDiameter = diameter;
+        b.slotOffset = new Vector2(Mathf.Abs(anchoredPos.x), anchoredPos.y);
         b.root = CreateRect(name, safeArea, anchor, anchoredPos, diameter);
         b.fill = CreateImage(b.root, "Fill", circleFill, FillColor);
         b.ring = CreateImage(b.root, "Ring", circleRing, new Color(accent.r, accent.g, accent.b, 0.88f));
@@ -1020,7 +1094,7 @@ public class MobileTouchControls : MonoBehaviour
 
         float c = (size - 1) * 0.5f;
         float outer = size * 0.5f - 3f;
-        float thickness = size * 0.05f;
+        float thickness = size * 0.065f;
         float aa = 1.6f;
         var pixels = new Color32[size * size];
         for (int y = 0; y < size; y++)

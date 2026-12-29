@@ -63,6 +63,13 @@ public class MoneySystem : MonoBehaviour
 
     public bool CanAfford(int amount) { return Cash >= amount; }
 
+    /// <summary>Sets the balance directly (New Game start cash, loading a save).</summary>
+    public void SetCash(int amount)
+    {
+        Cash = Mathf.Max(0, amount);
+        Save();
+    }
+
     public bool Spend(int amount, string reason)
     {
         if (amount <= 0 || Cash < amount) return false;

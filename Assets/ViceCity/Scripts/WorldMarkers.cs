@@ -32,6 +32,7 @@ public class WorldMarkers : MonoBehaviour
         public TextMesh text;
         public float baseY;
         public float stableTime;
+        public bool armed = true;
     }
 
     // Boulevard right sidewalk (y 0.18) and right kerb lane (y 0.03) near the player spawn (12.3, -88).
@@ -67,6 +68,24 @@ public class WorldMarkers : MonoBehaviour
     public int RepairsDone { get; private set; }
     public int RespraysDone { get; private set; }
 
+    // ---- v0.3.0 accessors for the minimap and the garage panel
+    public int MarkerCount => markers != null ? markers.Length : 0;
+
+    public bool GetMarker(int index, out Vector3 pos, out Color color)
+    {
+        pos = Vector3.zero; color = Color.white;
+        if (markers == null || index < 0 || index >= markers.Length) return false;
+        pos = markers[index].pos;
+        color = markers[index].color;
+        return true;
+    }
+
+    /// <summary>Called by the garage panel after a paid service.</summary>
+    public void NotifyService(bool respray)
+    {
+        if (respray) RespraysDone++; else RepairsDone++;
+    }
+
     private void Awake()
     {
         Instance = this;
@@ -91,14 +110,14 @@ public class WorldMarkers : MonoBehaviour
             Make(MarkerKind.Atm, AtmPos, 2.6f, "ATM  [E] ROB $120", new Color(1f, 0.80f, 0.25f)),
             Make(MarkerKind.Store, StorePos, 2.6f, "STORE  [E] ROB $160", new Color(1f, 0.50f, 0.20f)),
             Make(MarkerKind.Clinic, ClinicPos, 2.4f, "CLINIC  [E] HEAL $50", new Color(0.35f, 0.95f, 0.55f)),
-            Make(MarkerKind.ChopShop, ChopPos, 4.6f, "CHOP SHOP  sell stolen car $250", new Color(0.78f, 0.45f, 1f)),
-            Make(MarkerKind.Garage, GaragePos, 4.6f, "GARAGE  respray $150 / repair $80", new Color(0.30f, 0.85f, 1f)),
+            Make(MarkerKind.ChopShop, ChopPos, 4.6f, "CHOP SHOP  -  STOP TO SELL STOLEN CAR  $250", new Color(0.78f, 0.45f, 1f)),
+            Make(MarkerKind.Garage, GaragePos, 4.6f, "GARAGE  -  STOP TO PAINT OR REPAIR", new Color(0.30f, 0.85f, 1f)),
             // Downtown
             Make(MarkerKind.Clinic, DowntownClinicPos, 2.4f, "CLINIC  [E] HEAL $50", new Color(0.35f, 0.95f, 0.55f)),
             Make(MarkerKind.Atm, DowntownAtmPos, 2.6f, "ATM  [E] ROB $120", new Color(1f, 0.80f, 0.25f)),
             // Docks
-            Make(MarkerKind.ChopShop, DocksChopPos, 4.8f, "CHOP SHOP  sell stolen car $250", new Color(0.78f, 0.45f, 1f)),
-            Make(MarkerKind.Garage, DocksGaragePos, 4.8f, "GARAGE  respray $150 / repair $80", new Color(0.30f, 0.85f, 1f)),
+            Make(MarkerKind.ChopShop, DocksChopPos, 4.8f, "CHOP SHOP  -  STOP TO SELL STOLEN CAR  $250", new Color(0.78f, 0.45f, 1f)),
+            Make(MarkerKind.Garage, DocksGaragePos, 4.8f, "GARAGE  -  STOP TO PAINT OR REPAIR", new Color(0.30f, 0.85f, 1f)),
             // Suburbs
             Make(MarkerKind.Store, SuburbStorePos, 2.6f, "STORE  [E] ROB $160", new Color(1f, 0.50f, 0.20f)),
             Make(MarkerKind.Atm, StadiumAtmPos, 2.6f, "ATM  [E] ROB $120", new Color(1f, 0.80f, 0.25f)),
@@ -170,6 +189,14 @@ public class WorldMarkers : MonoBehaviour
         float dt = Time.deltaTime;
         promptMarker = null;
         currentPrompt = "";
+        if (!GameFlow.Playing || ShopMenuUI.IsOpen)
+        {
+            // Keep the world labels facing the camera behind the start menu and pause menu.
+            if (cam != null)
+                for (int i = 0; i < markers.Length; i++)
+                    if (markers[i].text != null) markers[i].text.transform.rotation = cam.transform.rotation;
+            return;
+        }
 
         Vector3 playerPos = player.transform.position;
         CarController car = player.InCar ? player.car : null;
@@ -201,19 +228,21 @@ public class WorldMarkers : MonoBehaviour
 
             if (carMarker)
             {
-                if (car == null) { m.stableTime = 0f; continue; }
+                if (car == null) { m.stableTime = 0f; m.armed = true; continue; }
                 bool inside = GameUtil.FlatDistSq(carPos, m.pos) < m.radius * m.radius;
-                if (!inside || carSpeed > 3f) { m.stableTime = 0f; continue; }
+                if (!inside || carSpeed > 3f) { m.stableTime = 0f; m.armed = true; continue; }
+                if (m.kind == MarkerKind.Garage && GaragePanel.Instance != null && GaragePanel.Instance.IsOpen) { m.stableTime = 0f; continue; }
                 m.stableTime += dt;
                 if (promptMarker == null)
                 {
                     promptMarker = m;
-                    currentPrompt = m.kind == MarkerKind.ChopShop ? "CHOP SHOP: stop here to sell" : "GARAGE: stop here to respray or repair";
+                    currentPrompt = m.kind == MarkerKind.ChopShop ? "CHOP SHOP: stop here to sell" : "GARAGE: stop here to open paint and repair";
                 }
-                if (m.stableTime >= StableTimeNeeded)
+                if (m.stableTime >= StableTimeNeeded && m.armed)
                 {
                     m.stableTime = 0f;
                     if (m.kind == MarkerKind.ChopShop) TrySellCar(car);
+                    else if (GaragePanel.Instance != null) { m.armed = false; GaragePanel.Instance.Open(car); }
                     else TryGarage(car);
                 }
             }

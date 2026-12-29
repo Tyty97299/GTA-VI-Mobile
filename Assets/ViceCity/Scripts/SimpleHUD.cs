@@ -75,8 +75,8 @@ public class SimpleHUD : MonoBehaviour
         for (int i = 0; i < 4; i++) tickBase[i] = ((RectTransform)ticks[i].transform).anchoredPosition;
         dot = MakeImage(cross, "Dot", Vector2.zero, new Vector2(5f, 5f), IdleColor);
 
-        // ---- weapon / ammo readout (top-right safe corner)
-        var panel = MakeRect("AmmoPanel", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -20f), new Vector2(320f, 150f));
+        // ---- weapon / ammo readout (top-right safe corner, left of the round PHONE / PAUSE buttons)
+        var panel = MakeRect("AmmoPanel", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-118f, -14f), new Vector2(300f, 150f));
         weaponLabel = MakeText(panel, "Weapon", "PISTOL", 26, new Color(1f, 1f, 1f, 0.85f), new Vector2(-8f, -4f), new Vector2(300f, 32f));
         ammoLabel = MakeText(panel, "Ammo", "12 / \u221E", 48, new Color(1f, 1f, 1f, 0.98f), new Vector2(-8f, -38f), new Vector2(300f, 56f));
         statusLabel = MakeText(panel, "Status", "", 24, ReloadColor, new Vector2(-8f, -98f), new Vector2(300f, 30f));
@@ -90,9 +90,10 @@ public class SimpleHUD : MonoBehaviour
     {
         var ws = WeaponSystem.Instance;
         var player = ws != null ? ws.player : null;
-        bool visible = ws != null && player != null && !player.InCar && MobileTouchInput.Active;
+        bool visible = ws != null && player != null && !player.InCar && GameFlow.Playing;
         if (canvas.enabled != visible) canvas.enabled = visible;
         if (!visible) return;
+        ApplySafeArea();
 
         // ---- crosshair colour
         Color c = IdleColor;
@@ -139,6 +140,20 @@ public class SimpleHUD : MonoBehaviour
             lastReloading = reloading;
             statusLabel.text = reloading ? "RELOADING..." : "";
         }
+    }
+
+    private void ApplySafeArea()
+    {
+        Transform safe = canvas.transform.Find("SafeArea");
+        if (safe == null) return;
+        var rt = (RectTransform)safe;
+        Rect sa = Screen.safeArea;
+        float w = Mathf.Max(1, Screen.width), h = Mathf.Max(1, Screen.height);
+        Vector2 min = new Vector2(sa.xMin / w, sa.yMin / h), max = new Vector2(sa.xMax / w, sa.yMax / h);
+        if (rt.anchorMin != min) rt.anchorMin = min;
+        if (rt.anchorMax != max) rt.anchorMax = max;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
     }
 
     // ---------------------------------------------------------------- UI helpers

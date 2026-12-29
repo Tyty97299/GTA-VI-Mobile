@@ -80,6 +80,31 @@ public class TargetDummy : MonoBehaviour
             transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
     }
 
+    /// <summary>v0.3.0 missions: sets health, body colour and respawn delay of a runtime-created target.</summary>
+    public void Configure(float hp, Color bodyColor, float respawnDelaySeconds)
+    {
+        maxHealth = Mathf.Max(1f, hp);
+        health = maxHealth;
+        respawnDelay = respawnDelaySeconds;
+        dead = false;
+        if (visual != null)
+        {
+            Transform bodyT = visual.Find("Body");
+            if (bodyT != null)
+            {
+                var r = bodyT.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    var block = new MaterialPropertyBlock();
+                    r.GetPropertyBlock(block);
+                    block.SetColor("_BaseColor", bodyColor);
+                    block.SetColor("_EmissionColor", bodyColor * 0.18f);
+                    r.SetPropertyBlock(block);
+                }
+            }
+        }
+    }
+
     public void ApplyDamage(float amount)
     {
         if (dead || amount <= 0f) return;
