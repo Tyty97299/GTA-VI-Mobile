@@ -9,6 +9,8 @@ public class PlayerController : MonoBehaviour
     public ThirdPersonCamera followCam;
     public Transform model;
     public Transform torso, armL, armR, legL, legR;
+    /// <summary>v0.3.4: rigged humanoid animator replacement for the old limb-swing parts (null = old parts).</summary>
+    public PlayerRig rig;
 
     public float walkSpeed = 4.2f;
     public float runSpeed = 8.2f;
@@ -191,7 +193,8 @@ public class PlayerController : MonoBehaviour
             model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.LookRotation(facing, Vector3.up), 12f * Time.deltaTime);
         }
 
-        AnimateLimbs(move.magnitude, run);
+        if (rig != null) rig.SetMotion(move.magnitude, run && !aimPose, cc.isGrounded, jump);
+        else AnimateLimbs(move.magnitude, run);
 
         bool interact = allowInput && ((kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract());
         if (interact)
@@ -209,6 +212,11 @@ public class PlayerController : MonoBehaviour
 
     private void AnimateLimbs(float movingAmount, bool running)
     {
+        if (rig != null)
+        {
+            rig.SetAim(aimPose);
+            return;
+        }
         float target = movingAmount > 0.05f ? (running ? 1.7f : 1f) : 0f;
         animBlend = Mathf.Lerp(animBlend, target, 8f * Time.deltaTime);
         phase += Time.deltaTime * (6.5f + animBlend * 5f) * Mathf.Max(movingAmount, 0.001f);

@@ -80,10 +80,16 @@ public class CarSpawner : MonoBehaviour
     private void BuildDrivers()
     {
         drivers = new FleeingDriver[DriverPoolSize];
-        if (player == null || player.model == null) return;
+        // v0.3.4: the fleeing driver uses its own light prefab (old limb model). The player model is now a
+        // 47k-triangle rigged character with an Animator, too heavy to clone for a short flee.
+        GameObject driverPrefab = Resources.Load<GameObject>("FleeingDriver");
+        if (driverPrefab == null)
+        {
+            if (player == null || player.model == null) return;
+        }
         for (int i = 0; i < DriverPoolSize; i++)
         {
-            GameObject go = Instantiate(player.model.gameObject, transform, false);
+            GameObject go = driverPrefab != null ? Instantiate(driverPrefab, transform, false) : Instantiate(player.model.gameObject, transform, false);
             go.name = "Fleeing Driver " + (i + 1);
             var fd = go.AddComponent<FleeingDriver>();
             fd.Init(go.transform);

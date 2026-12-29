@@ -6,7 +6,7 @@ GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under
 
 `Assets/ViceCity/Editor/iPhoneBuildSetup.cs` (menu `ViceCity > iOS > ...`) applies these settings. It writes absolute values only, so you can run it again and again:
 
-- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.3.3`, build number `6`.
+- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.3.4`, build number `7`.
 - iPhone only (the touch UI is laid out for iPhone landscape), device SDK (arm64), IL2CPP, linear colour space. Metal is the only graphics API: Unity 6000.7 has no OpenGL ES for iOS, and the script sets the iOS graphics API list to Metal (`m_APIs: 10000000i`). After an export Unity ticks "Auto Graphics API" for iOS again; the result is still Metal only.
 - Orientation: landscape left and right only. Full screen on.
 - App icon `Assets/ViceCity/Branding/AppIcon_1024.png` (pink/teal sunset, palm silhouette, RGB, no alpha) on every iPhone icon slot.
@@ -17,6 +17,12 @@ GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under
 - XR/VR: the project has no XR plug-in package or XR loader. 360 stereo capture is off, ARKit is not required, and URP strips XR shader variants (`m_PrefilterXRKeywords`). The built-in `com.unity.modules.xr` engine module stays; removing it is not needed and can break packages.
 
 `Assets/ViceCity/Scripts/MobilePerformance.cs` sets `QualitySettings.vSyncCount = 0` and `Application.targetFrameRate = 60` before the scene loads. It runs on phones only; desktop and Editor play mode are not changed. It also resets the dynamic-resolution scale to 1.0 at boot.
+
+## v0.3.4 notes
+
+- v0.3.4 is the hero asset + atmosphere pass: SportCar_3 hero car, R1 traffic and parked cars (3 authored LODs), PalmTreePack palms with a wind shader and LODs, GamedevDreamer rigged player with `ThirdPerson.controller` (`PlayerRig`), road/paving wear sets + decals, street clutter with GPU instancing, static flags + light probes + baked reflection probes, camera feel (speed FOV, spring lag, brake dip, road micro-shake), headlight cones/spots at dusk and night, skid marks and tyre particles.
+- Texture budgets: road/paving/decal/palm/floor 1024 px ASTC 6x6, hero car and character 2048 px ASTC 6x6.
+- New runtime textures loaded from `Resources/V034`: `T_HeadlightCone`, `T_SkidMark`, `T_SmokePuff`.
 
 ## v0.3.3 notes
 

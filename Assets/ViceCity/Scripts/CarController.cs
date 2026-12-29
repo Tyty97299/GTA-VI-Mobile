@@ -50,6 +50,10 @@ public class CarController : MonoBehaviour
     private MaterialPropertyBlock tailBlock;
     private Color tailBaseColor = Color.white;
     private int tailMode = -1;
+    private Renderer[] tailRenderers;
+    private int[] tailIndices;
+    private MaterialPropertyBlock[] tailBlocks;
+    private Color[] tailColors;
 
     private bool driving;
     private bool aiDriven;
@@ -244,6 +248,7 @@ public class CarController : MonoBehaviour
 
         body = visual != null ? visual.Find("Body") : null;
         if (body == null) body = visual;
+        tailRenderer = body != null ? body.GetComponent<Renderer>() : null;
         FindTailLight();
 
         ApplyProfile(vehicleClass);
@@ -253,24 +258,44 @@ public class CarController : MonoBehaviour
         if (follow == null) follow = FindAnyObjectByType<ThirdPersonCamera>();
         if (follow != null && follow.GetComponent<DrivingCamera>() == null)
             follow.gameObject.AddComponent<DrivingCamera>();
+
+        // v0.3.4: dusk/night headlights (spot lights + additive light cones) and tire FX (skid marks, smoke, sand dust).
+        if (GetComponent<VehicleLighting>() == null) gameObject.AddComponent<VehicleLighting>();
+        if (GetComponent<TireFx>() == null) gameObject.AddComponent<TireFx>();
     }
 
     private void FindTailLight()
     {
         if (body == null) return;
-        tailRenderer = body.GetComponent<Renderer>();
-        if (tailRenderer == null) return;
-        Material[] mats = tailRenderer.sharedMaterials;
-        for (int i = 0; i < mats.Length; i++)
+        // v0.3.4: tail / brake light materials can sit on the body or on its own child renderers.
+        var renderers = new System.Collections.Generic.List<Renderer>();
+        var indices = new System.Collections.Generic.List<int>();
+        var blocks = new System.Collections.Generic.List<MaterialPropertyBlock>();
+        var colours = new System.Collections.Generic.List<Color>();
+        foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
         {
-            if (mats[i] != null && mats[i].name.IndexOf("Tail", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
             {
-                tailIndex = i;
-                tailBlock = new MaterialPropertyBlock();
-                tailBaseColor = mats[i].HasProperty("_EmissionColor") ? mats[i].GetColor("_EmissionColor") : Color.red;
-                return;
+                Material m = mats[i];
+                if (m == null) continue;
+                string n = m.name;
+                bool tail = n.IndexOf("Tail", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("RearLight", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Rear_Light", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Brake", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!tail) continue;
+                renderers.Add(r);
+                indices.Add(i);
+                blocks.Add(new MaterialPropertyBlock());
+                colours.Add(m.HasProperty("_EmissionColor") ? m.GetColor("_EmissionColor") : Color.red);
             }
         }
+        tailRenderers = renderers.ToArray();
+        tailIndices = indices.ToArray();
+        tailBlocks = blocks.ToArray();
+        tailColors = colours.ToArray();
+        tailIndex = tailRenderers.Length > 0 ? 0 : -1;
     }
 
     /// <summary>Changes the car class at runtime (weight, power, grip, body movement).</summary>
@@ -752,16 +777,20 @@ public class CarController : MonoBehaviour
 
     private void SetTailMode(int mode)
     {
-        if (tailIndex < 0 || tailRenderer == null || tailBlock == null) return;
+        if (tailIndex < 0 || tailRenderers == null || tailRenderers.Length == 0) return;
         if (mode == tailMode) return;
         tailMode = mode;
-        Color c;
-        if (mode == 1) c = tailBaseColor * brakeLightBoost;
-        else if (mode == 2) c = new Color(1f, 0.92f, 0.85f, 1f) * reverseLightBoost;
-        else c = tailBaseColor;
-        c.a = 1f;
-        tailBlock.SetColor("_EmissionColor", c);
-        tailRenderer.SetPropertyBlock(tailBlock, tailIndex);
+        for (int k = 0; k < tailRenderers.Length; k++)
+        {
+            if (tailRenderers[k] == null) continue;
+            Color c;
+            if (mode == 1) c = tailColors[k] * brakeLightBoost;
+            else if (mode == 2) c = new Color(1f, 0.92f, 0.85f, 1f) * reverseLightBoost;
+            else c = tailColors[k];
+            c.a = 1f;
+            tailBlocks[k].SetColor("_EmissionColor", c);
+            tailRenderers[k].SetPropertyBlock(tailBlocks[k], tailIndices[k]);
+        }
     }
 
     private void UpdateWheels()
