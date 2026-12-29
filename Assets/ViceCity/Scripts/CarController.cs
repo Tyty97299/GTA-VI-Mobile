@@ -53,6 +53,11 @@ public class CarController : MonoBehaviour
 
     private bool driving;
     private bool aiDriven;
+    private int enterFrame = -100;
+    private Collider playerCollider;
+    private readonly Collider[] overlapBuffer = new Collider[12];
+    private readonly RaycastHit[] groundBuffer = new RaycastHit[8];
+    private static readonly float[] ExitSideOffsets = { 2.05f, -2.05f, 2.55f, -2.55f };
     private float aiThrottle;
     private float aiSteer;
     private bool aiHandbrake;
@@ -145,8 +150,8 @@ public class CarController : MonoBehaviour
         WorldEvents.RaiseCrash(transform.position, impact);
     }
 
-    /// <summary>True when the driver may leave the car (nearly stopped and past the enter cooldown).</summary>
-    public bool CanExitCar => driving && !aiDriven && Time.time - LastStateChange > 0.3f && Mathf.Abs(GetForwardSpeed()) < 1.5f;
+    /// <summary>True when the driver may leave the car. Works while moving or stopped; only the frame the player got in is blocked.</summary>
+    public bool CanExitCar => driving && !aiDriven && Time.frameCount > enterFrame;
 
     /// <summary>Sets the throttle (-1..1), steer (-1..1) and handbrake used while the traffic AI drives.</summary>
     public void SetAIInputs(float newThrottle, float newSteer, bool newHandbrake)
@@ -223,6 +228,7 @@ public class CarController : MonoBehaviour
     public void Enter(PlayerController newDriver)
     {
         player = newDriver;
+        playerCollider = newDriver != null ? newDriver.GetComponent<Collider>() : null;
         aiDriven = false;
         BeginDriving();
     }
@@ -257,6 +263,7 @@ public class CarController : MonoBehaviour
     private void BeginDriving()
     {
         driving = true;
+        enterFrame = Time.frameCount;
         LastStateChange = Time.time;
         prevHandbrake = false;
         yawRateNow = 0f;
@@ -299,6 +306,7 @@ public class CarController : MonoBehaviour
 
     private void Exit()
     {
+        // Stop at once so the car cannot roll on without a driver.
         ClearDrivingState();
         if (rb != null)
         {
@@ -306,12 +314,70 @@ public class CarController : MonoBehaviour
             rb.angularVelocity = Vector3.zero;
             rb.isKinematic = true;
         }
-        Vector3 side = transform.position - transform.right * 1.9f + Vector3.up * 1.2f;
-        Vector3 ground = transform.position;
-        if (Physics.Raycast(side, Vector3.down, out RaycastHit hit, 8f, ~0, QueryTriggerInteraction.Ignore))
-            ground = hit.point;
-        ground += Vector3.up * 0.08f;
-        if (player != null) player.ExitCar(ground);
+        if (player == null) return;
+        if (playerCollider == null) playerCollider = player.GetComponent<Collider>();
+
+        // Try one side, then the other, then a little farther out. Each point needs flat ground
+        // under it and room for the player capsule (no wall, no other car).
+        Vector3 origin = transform.position;
+        Vector3 stand = origin + Vector3.up * 1.35f;
+        bool found = false;
+        for (int ring = 0; ring < 2 && !found; ring++)
+        {
+            float extra = ring * 0.45f;
+            for (int i = 0; i < ExitSideOffsets.Length; i++)
+            {
+                float offset = ExitSideOffsets[i];
+                float sign = offset >= 0f ? 1f : -1f;
+                Vector3 approx = origin + transform.right * (sign * (Mathf.Abs(offset) + extra));
+                if (TryStandPoint(approx, out Vector3 point))
+                {
+                    stand = point;
+                    found = true;
+                    break;
+                }
+            }
+        }
+        player.ExitCar(stand);
+    }
+
+    /// <summary>True when a player can stand near approx: flat ground below and no wall or car inside the capsule.</summary>
+    private bool TryStandPoint(Vector3 approx, out Vector3 stand)
+    {
+        stand = approx;
+        Vector3 probe = approx + Vector3.up * 1.7f;
+        int groundCount = Physics.RaycastNonAlloc(probe, Vector3.down, groundBuffer, 7f, ~0, QueryTriggerInteraction.Ignore);
+        bool gotGround = false;
+        Vector3 ground = Vector3.zero;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < groundCount; i++)
+        {
+            RaycastHit h = groundBuffer[i];
+            Collider c = h.collider;
+            if (c == null || c.isTrigger) continue;
+            if (c.transform.IsChildOf(transform)) continue;
+            if (player != null && (c == playerCollider || c.transform.IsChildOf(player.transform))) continue;
+            if (h.distance < bestDist)
+            {
+                bestDist = h.distance;
+                ground = h.point;
+                gotGround = true;
+            }
+        }
+        if (!gotGround) return false;
+
+        Vector3 p = ground + Vector3.up * 0.1f;
+        int count = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.5f, p + Vector3.up * 1.3f, 0.32f, overlapBuffer, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider c = overlapBuffer[i];
+            if (c == null || c.isTrigger) continue;
+            if (c.transform.IsChildOf(transform)) continue;
+            if (player != null && (c == playerCollider || c.transform.IsChildOf(player.transform))) continue;
+            return false;
+        }
+        stand = p;
+        return true;
     }
 
     private void Update()
@@ -364,8 +430,14 @@ public class CarController : MonoBehaviour
         throttle = Mathf.Clamp(throttle, -1f, 1f);
         steerInput = Mathf.Clamp(steerInput, -1f, 1f);
 
-        bool exit = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract();
-        if (exit && CanExitCar) Exit();
+        // Leave the car: E / ENTER, gamepad West, the touch EXIT button (PressExit) or any interact press.
+        // There is no speed or "slow down" gate: the button always gets the player out.
+        bool touchExit = MobileTouchInput.ConsumeExit();
+        bool interactPressed = MobileTouchInput.ConsumeInteract();
+        bool exitPressed = touchExit || interactPressed
+            || (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
+            || (pad != null && pad.buttonWest.wasPressedThisFrame);
+        if (exitPressed && CanExitCar) { Exit(); return; }
         if (!driving) return;
 
         UpdateTelemetry();

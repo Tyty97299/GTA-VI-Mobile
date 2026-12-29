@@ -127,10 +127,13 @@ public class PlayerController : MonoBehaviour
             if (ls.sqrMagnitude > 0.04f) move += ls;
         }
         move += MobileTouchInput.Move;
+        bool menuOpen = ShopMenuUI.IsOpen;
+        if (menuOpen) move = Vector2.zero;
         move = Vector2.ClampMagnitude(move, 1f);
 
         bool run = (kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) || (pad != null && pad.leftShoulder.isPressed) || MobileTouchInput.Run;
         bool jump = (kb != null && kb.spaceKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame) || MobileTouchInput.ConsumeJump();
+        if (menuOpen) jump = false;
 
         float camYaw = cameraTransform != null ? cameraTransform.eulerAngles.y : 0f;
         Vector3 dir = Quaternion.Euler(0f, camYaw, 0f) * new Vector3(move.x, 0f, move.y);
@@ -166,9 +169,11 @@ public class PlayerController : MonoBehaviour
         AnimateLimbs(move.magnitude, run);
 
         bool interact = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract();
+        if (menuOpen) interact = false;
         if (interact)
         {
-            if (CanEnterCar && nearestCar != null) EnterCar(nearestCar);
+            if (ShopSystem.Instance != null && ShopSystem.Instance.TryInteract(this)) { }
+            else if (CanEnterCar && nearestCar != null) EnterCar(nearestCar);
             else if (WorldMarkers.Instance != null) WorldMarkers.Instance.TryInteract(this);
         }
 
@@ -208,6 +213,13 @@ public class PlayerController : MonoBehaviour
         if (amount <= 0f || Health <= 0f) return;
         Health = Mathf.Max(0f, Health - amount);
         LastDamageTime = Time.time;
+    }
+
+    /// <summary>Restores health up to the maximum (food, drinks, bed).</summary>
+    public void Heal(float amount)
+    {
+        if (amount <= 0f || Health <= 0f) return;
+        Health = Mathf.Min(maxHealth, Health + amount);
     }
 
     /// <summary>Restores full health (clinic, respawn).</summary>
@@ -255,13 +267,24 @@ public class PlayerController : MonoBehaviour
 
     public void ExitCar(Vector3 worldPos)
     {
+        bool wasInCar = inCar;
+        if (cc != null) cc.enabled = false;
         transform.position = worldPos;
         if (cc != null) cc.enabled = true;
         if (model != null) model.gameObject.SetActive(true);
         inCar = false;
+        verticalVel = 0f;
+        aimPose = false;
+        nearestCar = null;
+        nearestEnterable = null;
         lastPos = transform.position;
         CurrentSpeed = 0f;
-        if (followCam != null) followCam.SetTarget(transform, 5.4f, 1.5f);
+        if (wasInCar) car = ownedCar;
+        if (followCam != null)
+        {
+            followCam.SetTarget(transform, 5.4f, 1.5f);
+            followCam.SnapNow();
+        }
     }
 
     /// <summary>Puts the player back on foot at a safe spot, out of any car, with the camera snapped behind.</summary>
@@ -303,6 +326,11 @@ public class PlayerController : MonoBehaviour
     {
         if (inCar) return;
         if (MobileTouchInput.Active) return;
+        if (ShopSystem.Instance != null && ShopSystem.Instance.CurrentPrompt.Length > 0)
+        {
+            GUI.Label(new Rect(20, Screen.height - 46, 760, 26), ShopSystem.Instance.CurrentPrompt);
+            return;
+        }
         if (WorldMarkers.Instance != null && WorldMarkers.Instance.CurrentPrompt.Length > 0)
         {
             GUI.Label(new Rect(20, Screen.height - 46, 760, 26), WorldMarkers.Instance.CurrentPrompt);
@@ -315,7 +343,7 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            GUI.Label(new Rect(20, Screen.height - 46, 760, 26), "WASD move  |  Shift run  |  Space jump  |  Mouse look  |  E / ENTER enter or jack a car  |  F2 touch UI to shoot");
+            GUI.Label(new Rect(20, Screen.height - 46, 760, 26), "WASD move  |  Shift run  |  Space jump  |  Mouse look  |  E / ENTER use doors, shops, beds and cars  |  F2 touch UI to shoot");
         }
     }
 }

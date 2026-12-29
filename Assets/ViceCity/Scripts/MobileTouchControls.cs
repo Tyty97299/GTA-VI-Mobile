@@ -62,6 +62,7 @@ public static class MobileTouchInput
     private static Vector2 lookDelta;
     private static int jumpFrame = -1;
     private static int interactFrame = -1;
+    private static int exitFrame = -1;
 
     /// <summary>Adds a look-drag delta, in canvas reference pixels.</summary>
     public static void AddLook(Vector2 delta)
@@ -104,11 +105,26 @@ public static class MobileTouchInput
         return false;
     }
 
+    /// <summary>EXIT button press while driving. CarController consumes it on the next Update.</summary>
+    public static void PressExit() { exitFrame = Time.frameCount; }
+
+    public static bool ConsumeExit()
+    {
+        if (exitFrame >= 0 && Time.frameCount - exitFrame <= 1)
+        {
+            exitFrame = -1;
+            return true;
+        }
+        exitFrame = -1;
+        return false;
+    }
+
     /// <summary>Drops one-frame button presses that no gameplay script consumed in time.</summary>
     public static void EndFrame()
     {
         if (jumpFrame >= 0 && Time.frameCount - jumpFrame > 1) jumpFrame = -1;
         if (interactFrame >= 0 && Time.frameCount - interactFrame > 1) interactFrame = -1;
+        if (exitFrame >= 0 && Time.frameCount - exitFrame > 1) exitFrame = -1;
     }
 
     /// <summary>Clears every touch value (used when the UI hides or the app loses focus).</summary>
@@ -129,6 +145,7 @@ public static class MobileTouchInput
         lookDelta = Vector2.zero;
         jumpFrame = -1;
         interactFrame = -1;
+        exitFrame = -1;
     }
 }
 
@@ -461,6 +478,13 @@ public class MobileTouchControls : MonoBehaviour
 
     private void UpdatePointerInput()
     {
+        // The shop / wardrobe menu reads taps itself: drop every touch pointer while it is open.
+        if (ShopMenuUI.IsOpen)
+        {
+            if (pointers.Count > 0) ReleaseAllPointers();
+            return;
+        }
+
         bool sawTouch = false;
         seenTouchIds.Clear();
 
@@ -516,7 +540,12 @@ public class MobileTouchControls : MonoBehaviour
                 hit.pointerId = id;
                 pointers.Add(new PointerState { id = id, role = PointerRole.Button, button = hit, lastPos = pos });
                 if (hit == jumpButton) MobileTouchInput.PressJump();
-                else if (hit == carButton) MobileTouchInput.PressInteract();
+                else if (hit == carButton)
+                {
+                    // Driving: EXIT always works (moving or stopped). On foot: context action.
+                    if (car != null && car.DrivenByPlayer) MobileTouchInput.PressExit();
+                    else MobileTouchInput.PressInteract();
+                }
             }
             return;
         }
@@ -743,16 +772,30 @@ public class MobileTouchControls : MonoBehaviour
         // Enter / Exit button: lights up when the action will work (same rules as the E key).
         if (driving)
         {
-            bool canExit = car != null && car.CanExitCar;
-            carButton.dimmed = !canExit;
-            SetText(carButton.label, canExit ? "EXIT" : "EXIT\n<size=15>SLOW DOWN</size>");
+            // The exit button always works while driving, even at speed.
+            carButton.dimmed = false;
+            SetText(carButton.label, "EXIT");
         }
         else
         {
+            string action = ShopSystem.Instance != null ? ShopSystem.Instance.ActionLabel : "";
             bool canEnter = player != null && player.CanEnterCar;
             bool jack = canEnter && player.NearDriverCar;
-            carButton.dimmed = !canEnter;
-            SetText(carButton.label, canEnter ? (jack ? "JACK" : "ENTER") : "ENTER\n<size=15>GET CLOSER</size>");
+            if (action.Length > 0)
+            {
+                carButton.dimmed = false;
+                SetText(carButton.label, action);
+            }
+            else if (canEnter)
+            {
+                carButton.dimmed = false;
+                SetText(carButton.label, jack ? "JACK" : "ENTER");
+            }
+            else
+            {
+                carButton.dimmed = true;
+                SetText(carButton.label, "ENTER\n<size=15>GET CLOSER</size>");
+            }
         }
 
         UpdateButton(jumpButton);
