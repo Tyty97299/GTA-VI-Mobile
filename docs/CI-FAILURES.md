@@ -73,9 +73,8 @@ One entry per failed or cancelled run, newest last. Keep old entries.
 
 ## 2026-12-29 14:52 UTC - run 52543181367 - Build unsigned iOS IPA (v0.3.0, cancelled in queue)
 
-- Repo: Tyty97299/GTA-VI-Mobile. Branch `main`, commit `b346970` (Release v0.3.0: bundleVersion 0.3.0, iPhone build 4, new Xcode project in release `xcode-project-2026-12-29-0-3-0`).
+- Repo: Tyty97299/GTA-VI-Mobile. Branch `main`, commit `b346970` (Release v0.3.0: menus, missions, living world and touch UI, bundleVersion 0.3.0 build 4 on top of the v0.2.1 launch crash fix).
 - Workflow: `.github/workflows/build-ipa.yml`
-- Result: job `Build GTAVIMobile IPA` (`macos-15-intel`) cancelled after 15 m 5 s with 0 steps run (14:37:51 to 14:52:53 UTC). The `Publish` job was skipped. No log artifact exists.
-- Annotation: "The job was not acquired by Runner of type hosted even after multiple attempts" (failure).
-- What failed: GitHub did not give the run a hosted macOS runner before the 15 minute queue limit. The repo, the workflow, the new Xcode project and the Unity export were not reached, so nothing in the v0.3.0 code is at fault.
-- How to fix: dispatch the workflow again later (same as the queue cancellations of 2026-12-28 in this file). Nothing to change in the repo. If the next run also dies in the queue, check the macOS minutes and spending limit on the account as written in the 2026-12-28 20:42 UTC entry.
+- Result: job `Build GTAVIMobile IPA` (`macos-15-intel`) was dispatched at 14:37:49 UTC and cancelled 15 m 5 s later. It was never given a runner (`runner_id: 0`), no step ran, no logs exist. The `Publish v…` job was skipped. This is the same 15 minute queue timeout as runs 52362866468, 52366756949, 52379057347 and 52386526994.
+- What failed: GitHub did not hand out a hosted macOS runner. The v0.3.0 code, workflow and licence secrets were not tested by this run. Run 52538400222 (v0.2.1) got a Mac at once about 15 minutes earlier, so this is runner capacity, not the repo.
+- How to fix: dispatch the same workflow again on `main` (the code and version checks are unchanged from the v0.2.1 run that passed) and wait for the Mac to be given. One run at a time: if a dispatch sits queued past 15 minutes it dies this way. Never dispatch a second build while the first is still queued. If every attempt keeps timing out for a whole day, check Settings > Billing and plans for the macOS included minutes and the spending limit.
