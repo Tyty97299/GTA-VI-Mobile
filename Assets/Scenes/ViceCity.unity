@@ -1851,21 +1851,6 @@ Transform:
   - {fileID: 1494345054}
   m_Father: {fileID: 452407748}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!115 &165560904
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: TrafficSignalNetwork
-  m_Namespace: 
-  m_AssemblyName: Assembly-CSharp
 --- !u!1001 &177630796
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4107,7 +4092,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 310188997}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 833432314}
+  m_Script: {fileID: 11500000, guid: a4b63682287740c6b146d5f18dbbe9fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuildingSpot
   building: {fileID: 1759254050}
@@ -12940,21 +12925,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1470564491588954710, guid: 9d4e8ce860a16f04487f96cf6ca05976, type: 3}
   m_PrefabInstance: {fileID: 833305818}
   m_PrefabAsset: {fileID: 0}
---- !u!115 &833432314
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: BuildingSpot
-  m_Namespace: 
-  m_AssemblyName: Assembly-CSharp
 --- !u!1001 &841071456
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13140,7 +13110,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 844570041}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 833432314}
+  m_Script: {fileID: 11500000, guid: a4b63682287740c6b146d5f18dbbe9fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuildingSpot
   building: {fileID: 2016414327}
@@ -17186,7 +17156,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1058926941}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 833432314}
+  m_Script: {fileID: 11500000, guid: a4b63682287740c6b146d5f18dbbe9fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuildingSpot
   building: {fileID: 452407749}
@@ -18198,7 +18168,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1123523976}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 833432314}
+  m_Script: {fileID: 11500000, guid: a4b63682287740c6b146d5f18dbbe9fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuildingSpot
   building: {fileID: 2016414327}
@@ -20961,7 +20931,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1278401958}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 833432314}
+  m_Script: {fileID: 11500000, guid: a4b63682287740c6b146d5f18dbbe9fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuildingSpot
   building: {fileID: 2016414327}
@@ -27182,7 +27152,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1727357997}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 833432314}
+  m_Script: {fileID: 11500000, guid: a4b63682287740c6b146d5f18dbbe9fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuildingSpot
   building: {fileID: 265020233}
@@ -30938,7 +30908,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1977467601}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 833432314}
+  m_Script: {fileID: 11500000, guid: a4b63682287740c6b146d5f18dbbe9fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BuildingSpot
   building: {fileID: 1675455546}
@@ -31275,7 +31245,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1987539661}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 165560904}
+  m_Script: {fileID: 11500000, guid: 6f2bd5d04c714688bbfda66739ac9921, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrafficSignalNetwork
   junctions:
