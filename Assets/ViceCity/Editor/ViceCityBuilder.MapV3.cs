@@ -279,6 +279,7 @@ public static partial class ViceCityBuilder
             return C(0.20f + 0.14f * n, 0.34f + 0.16f * n + 0.05f * streak, 0.14f + 0.08f * n);
         });
         BuildProcLabels();
+        BuildInteriorTextures();
         AssetDatabase.Refresh();
         Debug.Log("[ViceCity] procedural map textures written");
     }
@@ -341,6 +342,8 @@ public static partial class ViceCityBuilder
         MakeLit("MI_Lamp_Red", E, Lin(255, 40, 30) * 0.15f, 0f, 0.5f, emissionColor: Lin(255, 40, 30) * 0.05f);
         MakeLit("MI_Lamp_Amber", E, Lin(255, 170, 30) * 0.15f, 0f, 0.5f, emissionColor: Lin(255, 170, 30) * 0.05f);
         MakeLit("MI_Lamp_Green", E, Lin(40, 255, 120) * 0.15f, 0f, 0.5f, emissionColor: Lin(40, 255, 120) * 0.05f);
+        // v0.0.4 enterable buildings: interior floors, walls, lights and shop signs
+        BuildInteriorMaterials();
     }
 
     // ================================================================ geometry helpers

@@ -1200,6 +1200,7 @@ public static partial class ViceCityBuilder
 
         // ---- v0.0.2 bigger map: ring road, Downtown, Docks, Suburbs, landmarks, hills and water edges
         BuildMapV3(envRoot);
+        BuildEnterableBuildings(envRoot);
 
         // ---- camera
         var camGo = new GameObject("Main Camera");
