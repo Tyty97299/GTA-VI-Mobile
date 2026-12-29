@@ -228,7 +228,7 @@ public class PoliceSpawner : MonoBehaviour
             if (!sight && d < sightRange)
             {
                 Vector3 eye = sp + Vector3.up * 1.45f;
-                if (GameUtil.HasClearLine(eye, sightTarget, bodyCol, carCol)) sight = true;
+                if (GameUtil.HasClearLine(eye, sightTarget, bodyCol, carCol, transform)) sight = true;
             }
         }
         if (!sight)
@@ -239,7 +239,7 @@ public class PoliceSpawner : MonoBehaviour
                 PoliceOfficer o = officers[i];
                 if (o == null || !o.Active) continue;
                 float d = GameUtil.FlatDist(o.transform.position, playerPos);
-                if (d < 30f && GameUtil.HasClearLine(o.transform.position + Vector3.up * 1.45f, sightTarget, bodyCol, carCol)) { sight = true; break; }
+                if (d < 30f && GameUtil.HasClearLine(o.transform.position + Vector3.up * 1.45f, sightTarget, bodyCol, carCol, transform)) { sight = true; break; }
             }
         }
         NearestChaserDistance = nearest;

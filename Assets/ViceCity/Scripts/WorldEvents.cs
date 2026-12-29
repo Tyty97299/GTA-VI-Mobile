@@ -118,6 +118,13 @@ public static class GameUtil
     /// and the player's own car, which are the target being looked at). No allocation.</summary>
     public static bool HasClearLine(Vector3 from, Vector3 to, Collider allowedA, Collider allowedB)
     {
+        return HasClearLine(from, to, allowedA, allowedB, null);
+    }
+
+    /// <summary>Same as HasClearLine, and also ignores every collider under ignoreRoot (for example the
+    /// police cars themselves: a chaser must see past its colleagues and its own body).</summary>
+    public static bool HasClearLine(Vector3 from, Vector3 to, Collider allowedA, Collider allowedB, Transform ignoreRoot)
+    {
         Vector3 delta = to - from;
         float dist = delta.magnitude;
         if (dist < 0.05f) return true;
@@ -129,6 +136,7 @@ public static class GameUtil
             RaycastHit h = losHits[i];
             Collider c = h.collider;
             if (c == null || c.isTrigger) continue;
+            if (ignoreRoot != null && (c.transform == ignoreRoot || c.transform.IsChildOf(ignoreRoot))) continue;
             if (h.distance < best) { best = h.distance; bestCol = c; }
         }
         if (bestCol == null) return true;

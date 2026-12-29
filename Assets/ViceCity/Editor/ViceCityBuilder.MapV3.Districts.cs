@@ -74,6 +74,8 @@ public static partial class ViceCityBuilder
 
         // ---- land: north slab from the bay (west) to the sea wall (east)
         Slab(c, "MI_Paving", -345f, 41f, 560f, 790f, MapSlabTop, -1.2f, 10f, 10f);
+        // bay-edge parapet: keeps cars on the apron instead of sliding off into the bay
+        BoxE(c, "MI_Concrete", -345.25f, -344.45f, MapSlabTop, 1.0f, 560f, 790f, 6f, 2f);
 
         // ---- Tower Street (x = -124), from the dead end at z 566 to the tower plaza at z 740
         RoadZ(c, -124f, 566f, 740f, false);
@@ -308,6 +310,10 @@ public static partial class ViceCityBuilder
         // ---- land: docks slab + concrete quay apron along the bay
         Slab(c, "MI_Yard", -345f, -16f, -404f, 560f, MapSlabTop, -1.2f, 14f, 14f);
         TopQuad(c, "M_Concrete", new Vector3(-345f, 0.015f, -404f), new Vector3(-272f, 0.015f, -404f), new Vector3(-272f, 0.015f, 560f), new Vector3(-345f, 0.015f, 560f), 6f, 6f);
+        // quay parapet along the bay and the canal edge (both sides of the bridge): a real edge that keeps cars out of the water
+        BoxE(c, "MI_Concrete", -345.25f, -344.45f, 0.015f, 1.0f, -404f, 560f, 6f, 2f);
+        BoxE(c, "MI_Concrete", -345.25f, -276f, 0.015f, 1.0f, -404.8f, -404f, 6f, 2f);
+        BoxE(c, "MI_Concrete", -248.4f, -16f, 0.015f, 1.0f, -404.8f, -404f, 6f, 2f);
 
         // ---- three side streets east of the quay road, each ending at a fence and road blocks
         float[] streetZ = { 300f, 120f, -120f };
