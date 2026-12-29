@@ -61,10 +61,10 @@ MonoBehaviour:
   active: 1
   temperature:
     m_OverrideState: 1
-    m_Value: 8
+    m_Value: 0
   tint:
     m_OverrideState: 1
-    m_Value: 2
+    m_Value: 0
 --- !u!114 &-1485144475468982067
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -80,16 +80,16 @@ MonoBehaviour:
   active: 1
   color:
     m_OverrideState: 1
-    m_Value: {r: 0.1, g: 0.05, b: 0.02, a: 1}
+    m_Value: {r: 0.02, g: 0.02, b: 0.03, a: 1}
   center:
     m_OverrideState: 1
     m_Value: {x: 0.5, y: 0.5}
   intensity:
     m_OverrideState: 1
-    m_Value: 0.26
+    m_Value: 0.2
   smoothness:
     m_OverrideState: 1
-    m_Value: 0.45
+    m_Value: 0.4
   rounded:
     m_OverrideState: 1
     m_Value: 0
@@ -130,16 +130,16 @@ MonoBehaviour:
     m_Value: 0.45
   contrast:
     m_OverrideState: 1
-    m_Value: 12
+    m_Value: 10
   colorFilter:
     m_OverrideState: 1
-    m_Value: {r: 1, g: 0.95, b: 0.85, a: 1}
+    m_Value: {r: 0.98, g: 0.985, b: 1, a: 1}
   hueShift:
     m_OverrideState: 1
     m_Value: 0
   saturation:
     m_OverrideState: 1
-    m_Value: 10
+    m_Value: 3
 --- !u!114 &8817585862307784247
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -183,19 +183,19 @@ MonoBehaviour:
     m_Value: 1
   threshold:
     m_OverrideState: 1
-    m_Value: 1.05
+    m_Value: 1.2
   intensity:
     m_OverrideState: 1
-    m_Value: 0.55
+    m_Value: 0.35
   scatter:
     m_OverrideState: 1
-    m_Value: 0.62
+    m_Value: 0.55
   clamp:
     m_OverrideState: 1
     m_Value: 65472
   tint:
     m_OverrideState: 1
-    m_Value: {r: 1, g: 0.92, b: 0.8, a: 1}
+    m_Value: {r: 1, g: 0.96, b: 0.9, a: 1}
   highQualityFiltering:
     m_OverrideState: 1
     m_Value: 0
@@ -204,10 +204,10 @@ MonoBehaviour:
     m_Value: 0
   downscale:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: 1
   maxIterations:
     m_OverrideState: 1
-    m_Value: 6
+    m_Value: 4
   dirtTexture:
     m_OverrideState: 1
     m_Value: {fileID: 0}

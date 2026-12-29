@@ -189,12 +189,14 @@ public class PerfDirector : MonoBehaviour
 {
     public static PerfDirector Instance { get; private set; }
 
-    // Scale limits per graphics mode: 0 = 60 fps performance, 1 = 60 fps balanced, 2 = 30 fps high fidelity.
-    public static readonly float[] MaxScale = { 0.90f, 1.00f, 1.00f };
-    public static readonly float[] MinScale = { 0.60f, 0.65f, 0.72f };
+    // v0.3.3: full native resolution (1.0) unless the frame time misses the budget. Dynamic resolution
+    // is only a fallback and never drops below 0.85 in any graphics mode.
+    // 0 = 60 fps performance, 1 = 60 fps balanced, 2 = 30 fps high fidelity.
+    public static readonly float[] MaxScale = { 1.00f, 1.00f, 1.00f };
+    public static readonly float[] MinScale = { 0.85f, 0.85f, 0.85f };
 
     public float CurrentScale { get; private set; } = 1f;
-    public float CurrentMin { get; private set; } = 0.65f;
+    public float CurrentMin { get; private set; } = 0.85f;
     public float CurrentMax { get; private set; } = 1f;
     public float LastChangeTime { get; private set; } = -10f;
     public int ScaleChanges { get; private set; }

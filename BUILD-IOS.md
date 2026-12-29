@@ -6,17 +6,22 @@ GTA VI Mobile runs on iPhone 15 Pro and newer. The installed app must stay under
 
 `Assets/ViceCity/Editor/iPhoneBuildSetup.cs` (menu `ViceCity > iOS > ...`) applies these settings. It writes absolute values only, so you can run it again and again:
 
-- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.3.2`, build number `5`.
+- Company and product name `GTA VI Mobile`, bundle id `com.tyty97299.gtavimobile`, version `0.3.3`, build number `6`.
 - iPhone only (the touch UI is laid out for iPhone landscape), device SDK (arm64), IL2CPP, linear colour space. Metal is the only graphics API: Unity 6000.7 has no OpenGL ES for iOS, and the script sets the iOS graphics API list to Metal (`m_APIs: 10000000i`). After an export Unity ticks "Auto Graphics API" for iOS again; the result is still Metal only.
 - Orientation: landscape left and right only. Full screen on.
 - App icon `Assets/ViceCity/Branding/AppIcon_1024.png` (pink/teal sunset, palm silhouette, RGB, no alpha) on every iPhone icon slot.
 - Launch screen: plain dark background plus `Assets/ViceCity/Branding/Splash_Dark.png`.
-- Quality level `Mobile`: vSync off, MSAA off, shadows Medium, shadow distance 30, 2 pixel lights. The desktop level `PC` and the active quality level are not changed.
-- URP asset `Assets/Settings/Mobile_RPAsset.asset` (mobile only): MSAA 1x, render scale 0.8, shadow distance 30, 1 cascade, 1024 px shadow map, soft shadows off, extra-light shadows off, light cookies off. HDR stays **on** because the scene uses Bloom with threshold 1.05 and the neon signs only glow when values above 1.0 survive; with HDR off the glow is lost. To try it, set `m_SupportsHDR` to `0` in that asset.
+- Quality level `Mobile`: vSync off, MSAA set on the URP asset (2x), shadows High, shadow distance 80, 2 pixel lights, realtime reflection probes on. The desktop level `PC` and the active quality level are not changed.
+- URP asset `Assets/Settings/Mobile_RPAsset.asset` (mobile only): v0.3.3 look-dev values: MSAA 2x, render scale 1.0 (dynamic resolution is a fallback only and never goes below 0.85), shadow distance 80, 2 cascades, 2048 px shadow map, soft shadows on, depth texture on (water shader + SSAO), light SSAO renderer feature on `Mobile_Renderer.asset`, extra-light shadows off, light cookies off. HDR stays **on** because the scene uses Bloom (threshold 1.2) and the neon signs only glow when values above 1.0 survive; with HDR off the glow is lost. To try it, set `m_SupportsHDR` to `0` in that asset.
 - Default texture compression for iOS: ASTC.
 - XR/VR: the project has no XR plug-in package or XR loader. 360 stereo capture is off, ARKit is not required, and URP strips XR shader variants (`m_PrefilterXRKeywords`). The built-in `com.unity.modules.xr` engine module stays; removing it is not needed and can break packages.
 
 `Assets/ViceCity/Scripts/MobilePerformance.cs` sets `QualitySettings.vSyncCount = 0` and `Application.targetFrameRate = 60` before the scene loads. It runs on phones only; desktop and Editor play mode are not changed. It also resets the dynamic-resolution scale to 1.0 at boot.
+
+## v0.3.3 notes
+
+- v0.3.3 is a look-dev release (URP quality, PBR materials, reflection probes, atmosphere, water). It has **no IPA**: one IPA is built every two updates and v0.3.2 already had one. The next IPA is for v0.3.4.
+- The asset upgrade audit (what to swap for realistic models, with poly budgets and texture specs) is in `docs/ASSET-AUDIT-v0.3.3.md`.
 
 ## Performance in v0.3.2
 

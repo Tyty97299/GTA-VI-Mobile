@@ -21,7 +21,7 @@ public static class iPhoneBuildSetup
     public const string CompanyName = "GTA VI Mobile";
     public const string ProductName = "GTA VI Mobile";
     public const string BundleIdentifier = "com.tyty97299.gtavimobile";
-    public const string BundleVersion = "0.3.2";
+    public const string BundleVersion = "0.3.3";
     public const string BuildNumber = "6";
     public const string RequestedMinimumOSVersion = "15.0";
     public const string ScenePath = "Assets/Scenes/ViceCity.unity";
@@ -361,13 +361,13 @@ public static class iPhoneBuildSetup
             if (levelName == null || levelName.stringValue != QualityLevelName) continue;
 
             SetRelativeValue(level, "vSyncCount", 0f);           // no vSync; MobilePerformance.cs sets 60 fps on the phone
-            SetRelativeValue(level, "antiAliasing", 0f);         // MSAA off
+            SetRelativeValue(level, "antiAliasing", 0f);         // MSAA is set on the URP asset (2x)
             SetRelativeValue(level, "shadows", 2f);              // main-light shadows stay on
-            SetRelativeValue(level, "shadowResolution", 1f);     // Medium
-            SetRelativeValue(level, "shadowDistance", 30f);      // short shadow range for a phone
+            SetRelativeValue(level, "shadowResolution", 2f);     // High
+            SetRelativeValue(level, "shadowDistance", 80f);      // v0.3.3: 80 m shadow range (2 cascades on the URP asset)
             SetRelativeValue(level, "pixelLightCount", 2f);
             SetRelativeValue(level, "anisotropicTextures", 1f);  // per-texture
-            SetRelativeValue(level, "realtimeReflectionProbes", 0f);
+            SetRelativeValue(level, "realtimeReflectionProbes", 1f); // v0.3.3: boulevard reflection probes
             SetRelativeValue(level, "softParticles", 0f);
             SetRelativeValue(level, "softVegetation", 0f);
             quality.ApplyModifiedPropertiesWithoutUndo();
@@ -397,24 +397,24 @@ public static class iPhoneBuildSetup
         SetBool(rp, "m_SupportsHDR", true);
         SetNumber(rp, "m_HDRColorBufferPrecision", 0);       // 32 bit, the cheaper HDR buffer
 
-        // MSAA off (1 sample), URP render scale 0.8 (kept from the template).
-        SetNumber(rp, "m_MSAA", 1);
-        SetNumber(rp, "m_RenderScale", 0.8f);
+        // v0.3.3: native render scale, 2x MSAA, depth texture for the water shader and SSAO.
+        SetNumber(rp, "m_MSAA", 2);
+        SetNumber(rp, "m_RenderScale", 1.0f);
 
-        // Short shadow range, one cascade, 1024 px main-light shadow map, no extra shadow paths.
-        SetNumber(rp, "m_ShadowDistance", 30f);
-        SetNumber(rp, "m_ShadowCascadeCount", 1);
-        SetNumber(rp, "m_MainLightShadowmapResolution", 1024);
+        // 80 m shadow range, 2 cascades, 2048 px main-light shadow map, soft shadows, no extra shadow paths.
+        SetNumber(rp, "m_ShadowDistance", 80f);
+        SetNumber(rp, "m_ShadowCascadeCount", 2);
+        SetNumber(rp, "m_MainLightShadowmapResolution", 2048);
         SetBool(rp, "m_AdditionalLightShadowsSupported", false);
-        SetBool(rp, "m_SoftShadowsSupported", false);
+        SetBool(rp, "m_SoftShadowsSupported", true);
         SetBool(rp, "m_SupportsLightCookies", false);
-        SetBool(rp, "m_RequireDepthTexture", false);
+        SetBool(rp, "m_RequireDepthTexture", true);
         SetBool(rp, "m_RequireOpaqueTexture", false);
 
         rp.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(assets[0]);
         AssetDatabase.SaveAssets();
-        Debug.Log(LogPrefix + "URP asset " + MobileUrpAssetPath + " tuned: HDR on (32 bit), MSAA 1x (off), render scale 0.8, shadow distance 30, 1 cascade, 1024 px shadow map, soft shadows off, extra-light shadows off, light cookies off.");
+        Debug.Log(LogPrefix + "URP asset " + MobileUrpAssetPath + " tuned: HDR on (32 bit), MSAA 2x, render scale 1.0, shadow distance 80, 2 cascades, 2048 px shadow map, soft shadows on, depth texture on, extra-light shadows off, light cookies off.");
     }
 
     // ------------------------------------------------------------------ serialized property helpers
