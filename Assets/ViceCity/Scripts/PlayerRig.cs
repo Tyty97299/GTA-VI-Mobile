@@ -75,6 +75,11 @@ public class PlayerRig : MonoBehaviour
         aiming = aim;
     }
 
+    // Animation events that are baked into the imported locomotion clips. They are kept as empty
+    // hooks so the clips do not log "no receiver" warnings every step.
+    private void OnFootstep() { }
+    private void OnLand() { }
+
     /// <summary>Stops motion blending (called when the player enters a car).</summary>
     public void ResetMotion()
     {

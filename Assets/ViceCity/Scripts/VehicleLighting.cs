@@ -117,7 +117,9 @@ public class VehicleLighting : MonoBehaviour
             l.intensity = spotIntensity;
             l.shadows = LightShadows.None;
             l.renderMode = LightRenderMode.ForcePixel;
+#if UNITY_EDITOR
             l.lightmapBakeType = LightmapBakeType.Realtime;
+#endif
             l.enabled = false;
             spotLights[i] = l;
         }
