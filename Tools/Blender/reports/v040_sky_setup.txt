@@ -1,0 +1,8 @@
+=== V040 sky / post / quality setup ===
+sky vc_sky_day.hdr: 2048x1024 fmt=ASTC_HDR_6x6 linear=True mips=False max=2048 iosFmt=ASTC_HDR_6x6
+sky vc_sky_golden.hdr: 2048x1024 fmt=ASTC_HDR_6x6 linear=True mips=False max=2048 iosFmt=ASTC_HDR_6x6
+sky vc_sky_dusk.hdr: 2048x1024 fmt=ASTC_HDR_6x6 linear=True mips=False max=2048 iosFmt=ASTC_HDR_6x6
+sky vc_sky_night.hdr: 2048x1024 fmt=ASTC_HDR_6x6 linear=True mips=False max=2048 iosFmt=ASTC_HDR_6x6
+post profile: tonemapping=ACES (ACES=ACES) bloomThreshold/Intensity=1,32/0,30 contrast=13,0
+MISSING lighting settings Assets/ViceCity/V034/V034LightingSettings.lightingSettings
+QualitySettings: current 1 -> 0 (Mobile), pipeline[0]=Mobile_RPAsset, pipelines=Mobile,PC

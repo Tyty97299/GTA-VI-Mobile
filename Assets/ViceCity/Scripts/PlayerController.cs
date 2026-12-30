@@ -31,6 +31,7 @@ public class PlayerController : MonoBehaviour
     private Vector3 facing = Vector3.forward;
     private float aimKick;
     private Vector3 lastPos;
+    private int groundedFrame = -100;   // frames right after a teleport count as grounded (no fall/land pop)
 
     // The car the player started with (the scene sports car); kept so it can always be re-entered.
     private CarController ownedCar;
@@ -147,8 +148,11 @@ public class PlayerController : MonoBehaviour
 
         float camYaw = cameraTransform != null ? cameraTransform.eulerAngles.y : 0f;
         Vector3 dir = Quaternion.Euler(0f, camYaw, 0f) * new Vector3(move.x, 0f, move.y);
+        // v0.3.6: move along a unit direction scaled by the stick amount. The old code used the
+        // unnormalised dir, so a partial stick scaled the speed twice and the feet slid.
+        Vector3 moveDir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector3.zero;
         float targetSpeed = move.magnitude * (run && !aimPose ? runSpeed : walkSpeed);
-        if (dir.sqrMagnitude > 0.0001f) facing = dir.normalized;
+        if (moveDir.sqrMagnitude > 0.0001f) facing = moveDir;
         if (aimPose)
         {
             targetSpeed *= 0.65f;
@@ -158,17 +162,23 @@ public class PlayerController : MonoBehaviour
         }
         if (aimKick > 0f) aimKick = Mathf.MoveTowards(aimKick, 0f, 8f * Time.deltaTime);
 
-        if (cc.isGrounded)
+        // v0.3.6: a jump starts from the ground. Keep the rig "grounded" on the jump frame so the
+        // Jump trigger takes JumpStart (the FreeFall transition is listed first and would skip it,
+        // leaving the trigger queued for a second jump after landing). Air presses do not queue a jump.
+        bool teleported = Time.frameCount - groundedFrame <= 4;
+        bool wasGrounded = cc.isGrounded || teleported;
+        bool jumpedNow = jump && wasGrounded;
+        if (wasGrounded)
         {
             verticalVel = -2f;
-            if (jump) verticalVel = jumpSpeed;
+            if (jumpedNow) verticalVel = jumpSpeed;
         }
         else
         {
             verticalVel += gravity * Time.deltaTime;
         }
 
-        cc.Move((dir * targetSpeed + Vector3.up * verticalVel) * Time.deltaTime);
+        cc.Move((moveDir * targetSpeed + Vector3.up * verticalVel) * Time.deltaTime);
 
         // v0.3.2 safety net: if the capsule ever ends up high above the ground below it (a physics push or a bad
         // exit point), put it back on that ground instead of letting it float or fly.
@@ -193,7 +203,13 @@ public class PlayerController : MonoBehaviour
             model.localRotation = Quaternion.Slerp(model.localRotation, Quaternion.LookRotation(facing, Vector3.up), 12f * Time.deltaTime);
         }
 
-        if (rig != null) rig.SetMotion(move.magnitude, run && !aimPose, cc.isGrounded, jump);
+        if (rig != null)
+        {
+            // v0.3.6: pass the real planar speed so the rig matches the clip stride (no foot sliding),
+            // and forward the aim flag every frame (SetAim was never reached through AnimateLimbs).
+            rig.SetAim(aimPose, aimPose ? aimPosePoint : Vector3.zero);
+            rig.SetMotion(move.magnitude, run && !aimPose, cc.isGrounded || teleported || jumpedNow, jumpedNow, targetSpeed);
+        }
         else AnimateLimbs(move.magnitude, run);
 
         bool interact = allowInput && ((kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (pad != null && pad.buttonWest.wasPressedThisFrame) || MobileTouchInput.ConsumeInteract());
@@ -212,11 +228,6 @@ public class PlayerController : MonoBehaviour
 
     private void AnimateLimbs(float movingAmount, bool running)
     {
-        if (rig != null)
-        {
-            rig.SetAim(aimPose);
-            return;
-        }
         float target = movingAmount > 0.05f ? (running ? 1.7f : 1f) : 0f;
         animBlend = Mathf.Lerp(animBlend, target, 8f * Time.deltaTime);
         phase += Time.deltaTime * (6.5f + animBlend * 5f) * Mathf.Max(movingAmount, 0.001f);
@@ -297,6 +308,8 @@ public class PlayerController : MonoBehaviour
         nearestCar = null;
         nearestEnterable = null;
         if (cc != null) cc.enabled = false;
+        // v0.3.6: put the animator back to idle before hiding the model, so a jump or fall state never sticks.
+        if (rig != null) { rig.SetAim(false); rig.ResetMotion(); }
         if (model != null) model.gameObject.SetActive(false);
 
         // Taking a traffic car: the AI driver stops and the driver leaves and flees.
@@ -331,7 +344,10 @@ public class PlayerController : MonoBehaviour
         if (cc != null) cc.enabled = false;
         transform.position = worldPos;
         if (cc != null) cc.enabled = true;
+        groundedFrame = Time.frameCount;
         if (model != null) model.gameObject.SetActive(true);
+        // v0.3.6: start clean in idle on exit (no leftover landing or jump state).
+        if (rig != null) rig.ResetMotion();
         inCar = false;
         verticalVel = 0f;
         aimPose = false;
@@ -357,6 +373,7 @@ public class PlayerController : MonoBehaviour
             inCar = false;
             if (cc != null) cc.enabled = true;
             if (model != null) model.gameObject.SetActive(true);
+            if (rig != null) rig.ResetMotion();
             car = ownedCar;
             if (followCam != null) followCam.SetTarget(transform, 5.4f, 1.5f);
         }
@@ -369,6 +386,8 @@ public class PlayerController : MonoBehaviour
         if (cc != null) cc.enabled = false;
         transform.position = new Vector3(pos.x, groundY + 0.08f, pos.z);
         if (cc != null) cc.enabled = true;
+        groundedFrame = Time.frameCount;
+        if (rig != null && !inCar) rig.ResetMotion();
         verticalVel = 0f;
         aimPose = false;
         nearestCar = null;

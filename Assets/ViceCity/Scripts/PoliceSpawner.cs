@@ -912,10 +912,13 @@ public class PoliceOfficer : MonoBehaviour
             }
         }
 
-        // Simple run cycle.
+        // Simple run cycle. v0.3.6: the cadence follows the real speed and the 0.84 m leg stride so
+        // the feet do not slide.
         float moveBlend = Mathf.Clamp01(speed / 1.2f);
-        animPhase += dt * 11f * Mathf.Max(moveBlend, 0.001f);
-        float swing = Mathf.Sin(animPhase) * 38f * moveBlend;
+        float swingAngle = 38f * moveBlend;
+        float stride = 4f * 0.84f * Mathf.Sin(swingAngle * Mathf.Deg2Rad);
+        animPhase += dt * (stride > 0.05f ? (Mathf.PI * 2f * speed) / stride : 0f);
+        float swing = Mathf.Sin(animPhase) * swingAngle;
         if (visual.legL != null) visual.legL.localRotation = Quaternion.Euler(swing, 0f, 0f);
         if (visual.legR != null) visual.legR.localRotation = Quaternion.Euler(-swing, 0f, 0f);
         if (visual.armL != null) visual.armL.localRotation = Quaternion.Euler(-swing * 0.6f, 0f, 0f);

@@ -30,12 +30,15 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cutoff: 0.35
-    - _Flutter: 0.35
+    - _Flutter: 0.04
+    - _PalmHeight: 43.701458
+    - _SwayPower: 2
     - _Translucency: 0.55
     - _WindHeightBase: 16
     - _WindHeightRange: 26
-    - _WindSpeed: 1.1
-    - _WindStrength: 22
+    - _WindMode: 0
+    - _WindSpeed: 1
+    - _WindStrength: 0.2
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _SSSColor: {r: 0.55, g: 0.72, b: 0.22, a: 1}

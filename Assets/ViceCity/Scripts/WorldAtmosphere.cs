@@ -40,9 +40,9 @@ public class WorldAtmosphere : MonoBehaviour
         new Key { hour = 9.0f,  sun = C(255, 236, 214), sunIntensity = 2.6f, top = C(46, 108, 194), mid = C(110, 164, 224), horizon = C(218, 230, 236), ground = C(86, 98, 106), fog = C(186, 208, 230), fogDensity = 0.0009f, bloom = 0.30f, exposure = 0.40f, saturation = 3f, temp = -2f },
         new Key { hour = 12.5f, sun = C(255, 248, 236), sunIntensity = 3.2f, top = C(30, 98, 196), mid = C(80, 152, 222), horizon = C(196, 226, 248), ground = C(92, 102, 106), fog = C(196, 218, 240), fogDensity = 0.0008f, bloom = 0.25f, exposure = 0.28f, saturation = 2f, temp = -3f },
         new Key { hour = 16.3f, sun = C(255, 228, 190), sunIntensity = 3.0f, top = C(56, 108, 178), mid = C(138, 168, 204), horizon = C(248, 224, 198), ground = C(84, 84, 86), fog = C(206, 198, 186), fogDensity = 0.0010f, bloom = 0.34f, exposure = 0.40f, saturation = 4f, temp = 2f },
-        new Key { hour = 17.6f, sun = C(255, 208, 154), sunIntensity = 2.6f, top = C(46, 94, 170), mid = C(144, 162, 194), horizon = C(252, 208, 170), ground = C(74, 72, 84), fog = C(196, 180, 168), fogDensity = 0.0010f, bloom = 0.42f, exposure = 0.42f, saturation = 4f, temp = 6f },
-        new Key { hour = 18.7f, sun = C(255, 172, 118), sunIntensity = 1.80f, top = C(32, 70, 144), mid = C(116, 140, 186), horizon = C(246, 170, 134), ground = C(56, 56, 78), fog = C(170, 156, 160), fogDensity = 0.0012f, bloom = 0.52f, exposure = 0.50f, saturation = 4f, temp = 4f },
-        new Key { hour = 19.8f, sun = C(180, 180, 222), sunIntensity = 0.70f, top = C(12, 24, 58), mid = C(44, 66, 110), horizon = C(120, 104, 132), ground = C(16, 18, 36), fog = C(42, 54, 86), fogDensity = 0.0016f, bloom = 0.62f, exposure = 0.62f, saturation = 5f, temp = -12f },
+        new Key { hour = 17.6f, sun = C(255, 208, 154), sunIntensity = 2.6f, top = C(46, 94, 170), mid = C(144, 162, 194), horizon = C(252, 208, 170), ground = C(74, 72, 84), fog = C(196, 180, 168), fogDensity = 0.0010f, bloom = 0.36f, exposure = 0.42f, saturation = 4f, temp = 6f },
+        new Key { hour = 18.7f, sun = C(255, 172, 118), sunIntensity = 1.80f, top = C(32, 70, 144), mid = C(116, 140, 186), horizon = C(246, 170, 134), ground = C(56, 56, 78), fog = C(170, 156, 160), fogDensity = 0.0012f, bloom = 0.42f, exposure = 0.50f, saturation = 4f, temp = 4f },
+        new Key { hour = 19.8f, sun = C(180, 180, 222), sunIntensity = 0.70f, top = C(12, 24, 58), mid = C(44, 66, 110), horizon = C(120, 104, 132), ground = C(16, 18, 36), fog = C(42, 54, 86), fogDensity = 0.0016f, bloom = 0.52f, exposure = 0.62f, saturation = 5f, temp = -12f },
         new Key { hour = 21.2f, sun = C(150, 172, 240), sunIntensity = 0.34f, top = C(5, 10, 26), mid = C(12, 22, 48), horizon = C(26, 40, 72), ground = C(8, 10, 20), fog = C(14, 22, 42), fogDensity = 0.0021f, bloom = 0.55f, exposure = 0.66f, saturation = 3f, temp = -14f },
     };
 
@@ -90,6 +90,75 @@ public class WorldAtmosphere : MonoBehaviour
     private Transform camTransform;
     private PlayerController player;
     private bool ready;
+    private static readonly int VcWindId = Shader.PropertyToID("_VCWind");
+
+    // ---- v0.4.0 real 360 skies: four CC0 Poly Haven panoramas (Resources/Sky), crossfaded by hour.
+    private struct SkyPhase { public float hour; public Texture2D tex; public float rot; public float exp; public Color tint; public float gamma; public float haze; }
+    private SkyPhase[] skyPhases;
+    private bool skyReady;
+    private Texture2D texNight, texGolden, texDay, texDusk;
+
+    private void LoadSkies()
+    {
+        texNight = Resources.Load<Texture2D>("Sky/vc_sky_night");
+        texGolden = Resources.Load<Texture2D>("Sky/vc_sky_golden");
+        texDay = Resources.Load<Texture2D>("Sky/vc_sky_day");
+        texDusk = Resources.Load<Texture2D>("Sky/vc_sky_dusk");
+        if (texDay == null && texGolden == null && texDusk == null && texNight == null) return;
+        // Texture fallbacks keep every phase valid even if one HDRI is missing.
+        Texture2D fb = texDay ?? texGolden ?? texDusk ?? texNight;
+        if (texNight == null) texNight = fb; if (texGolden == null) texGolden = fb; if (texDay == null) texDay = fb; if (texDusk == null) texDusk = fb;
+        // rot: panorama rotation (deg) that puts each HDRI's baked sun / afterglow on the directional
+        // sun azimuth for that hour. Measured from the HDR files in the shader's own equirect space
+        // (Temp/hdr_probe.py): bright spot azimuth 39.5 (day, elev 47.7; golden, elev 5.5), 36.7 (dusk,
+        // elev 25), 47.9 (night moon glow, elev 8.3). rot = P - (180 - compassAzimuthOfSun(hour)). At night the panorama glow (compass ~20, the causeway / downtown direction) is tinted deep navy and dimmed so it reads as distant city glow, not a cyan block.
+        // exp: HDRI exposure. tint: per-phase colour grade (night is pulled to deep navy, dusk to warm).
+        // gamma: cloud contrast (>1 deepens dusk / night so they keep colour instead of washing out).
+        // haze: horizon haze band strength.
+        skyPhases = new[]
+        {
+            new SkyPhase { hour = 4.0f,  tex = texNight,  rot = 248f, exp = 0.038f, tint = new Color(0.42f, 0.46f, 0.90f), gamma = 1.00f, haze = 0.12f },
+            new SkyPhase { hour = 6.4f,  tex = texGolden, rot = 97f,  exp = 0.52f,  tint = new Color(1.00f, 0.95f, 0.90f), gamma = 1.00f, haze = 0.34f },
+            new SkyPhase { hour = 9.0f,  tex = texDay,    rot = 133f, exp = 0.85f,  tint = new Color(1.00f, 1.00f, 1.00f), gamma = 1.00f, haze = 0.28f },
+            new SkyPhase { hour = 12.5f, tex = texDay,    rot = 182f, exp = 0.85f,  tint = new Color(1.00f, 1.00f, 1.00f), gamma = 1.00f, haze = 0.24f },
+            new SkyPhase { hour = 16.0f, tex = texDay,    rot = 231f, exp = 0.85f,  tint = new Color(1.00f, 0.99f, 0.97f), gamma = 1.00f, haze = 0.26f },
+            new SkyPhase { hour = 17.9f, tex = texGolden, rot = 258f, exp = 0.52f,  tint = new Color(1.00f, 0.96f, 0.90f), gamma = 1.00f, haze = 0.32f },
+            new SkyPhase { hour = 19.5f, tex = texDusk,   rot = 277f, exp = 0.22f,  tint = new Color(1.00f, 0.86f, 0.78f), gamma = 1.32f, haze = 0.32f },
+            new SkyPhase { hour = 21.6f, tex = texNight,  rot = 248f, exp = 0.038f, tint = new Color(0.42f, 0.46f, 0.90f), gamma = 1.00f, haze = 0.12f },
+        };
+        skyReady = true;
+    }
+
+    private void SampleSky(float hour, out Texture2D a, out Texture2D b, out float blend, out float rot, out float exp, out Color tint, out float gamma, out float haze)
+    {
+        int n = skyPhases.Length;
+        int ia = n - 1;
+        for (int i = 0; i < n; i++) if (skyPhases[i].hour <= hour) ia = i;
+        int ib = (ia + 1) % n;
+        float h0 = skyPhases[ia].hour;
+        float h1 = skyPhases[ib].hour + (ib == 0 ? 24f : 0f);
+        float h = hour < h0 ? hour + 24f : hour;
+        float t = Mathf.Clamp01((h - h0) / Mathf.Max(0.0001f, h1 - h0));
+        t = t * t * (3f - 2f * t);
+        a = skyPhases[ia].tex;
+        b = skyPhases[ib].tex;
+        blend = t;
+        rot = Mathf.LerpAngle(skyPhases[ia].rot, skyPhases[ib].rot + (ib == 0 ? 360f : 0f), t);
+        // Exposure is interpolated in log space so the day -> dusk -> night drop stays smooth.
+        exp = skyPhases[ia].exp * Mathf.Pow(Mathf.Max(0.001f, skyPhases[ib].exp) / Mathf.Max(0.001f, skyPhases[ia].exp), t);
+        tint = Color.Lerp(skyPhases[ia].tint, skyPhases[ib].tint, t);
+        gamma = Mathf.Lerp(skyPhases[ia].gamma, skyPhases[ib].gamma, t);
+        haze = Mathf.Lerp(skyPhases[ia].haze, skyPhases[ib].haze, t);
+    }
+
+    /// <summary>v0.4.0: one global wind vector per frame for all palm shaders (xy = direction XZ, z = strength, w = valid).</summary>
+    private void PushWind(float t)
+    {
+        float storm = Weather == 2 ? 1.55f : (Weather == 1 ? 1.18f : 1f);
+        float ang = 0.52f + 0.16f * Mathf.Sin(t * 0.043f) + 0.05f * Mathf.Sin(t * 0.17f);
+        float gust = (0.86f + 0.16f * Mathf.Sin(t * 0.23f) + 0.09f * Mathf.Sin(t * 0.61f + 1.7f)) * storm;
+        Shader.SetGlobalVector(VcWindId, new Vector4(Mathf.Cos(ang), Mathf.Sin(ang), gust, 1f));
+    }
 
     private void Awake()
     {
@@ -116,6 +185,13 @@ public class WorldAtmosphere : MonoBehaviour
             skyMat = new Material(RenderSettings.skybox);
             skyMat.name = "RT_Sky";
             RenderSettings.skybox = skyMat;
+            LoadSkies();
+            if (skyReady && skyMat.HasProperty("_TexA"))
+            {
+                skyMat.SetFloat("_UseTex", 1f);
+                skyMat.SetFloat("_Haze", 0.34f);
+                skyMat.SetColor("_TexTint", Color.white);
+            }
         }
 
         volume = FindAnyObjectByType<Volume>();
@@ -148,6 +224,7 @@ public class WorldAtmosphere : MonoBehaviour
 
         SetupWetMaterials();
         BuildRain();
+        PushWind(0f);
 
         Apply(TimeOfDay, true);
         ready = true;
@@ -281,6 +358,7 @@ public class WorldAtmosphere : MonoBehaviour
     {
         if (!ready) return;
         float dt = Time.deltaTime;
+        PushWind(Time.time);
         if (GameFlow.Playing)
         {
             TimeOfDay = Mathf.Repeat(TimeOfDay + dt * (24f / DayLengthSeconds), 24f);
@@ -335,15 +413,20 @@ public class WorldAtmosphere : MonoBehaviour
     {
         Sample(hour, out Key k);
 
-        // Day sun path: rises in the east at 6:00, sets in the west at 18:30.
-        float dayT = (hour - 6.0f) / 12.5f;
+        // Sun path: rises 6:00, sets 18:48 (sunset over the sea to the north-east). v0.4.0: the warm sun
+        // light stays on until the sun really touches the horizon (18:30 is still golden light with long
+        // shadows) and cross-fades to the moon over the last 1.5 degrees of sun elevation.
+        float dayT = (hour - 6.0f) / 12.8f;
         float elev = Mathf.Sin(dayT * Mathf.PI) * 56f;
-        bool night = elev < 3.5f;
+        bool sunInSky = hour > 6.0f && hour < 18.8f && elev > 0.05f;
+        float sunW = sunInSky ? Mathf.Clamp01(elev / 1.5f) : 0f;
+        sunW = sunW * sunW * (3f - 2f * sunW);
+        bool night = !sunInSky || sunW < 0.02f;
         Vector3 sunDir;
-        if (!night)
+        if (sunInSky)
         {
             float az = (34f + (hour - 17.6f) * 14f) * Mathf.Deg2Rad;
-            float el = elev * Mathf.Deg2Rad;
+            float el = Mathf.Max(elev, 0.25f) * Mathf.Deg2Rad;
             sunDir = new Vector3(Mathf.Cos(el) * Mathf.Sin(az), Mathf.Sin(el), Mathf.Cos(el) * Mathf.Cos(az)).normalized;
         }
         else
@@ -383,9 +466,11 @@ public class WorldAtmosphere : MonoBehaviour
         if (sun != null)
         {
             sun.transform.rotation = Quaternion.LookRotation(-sunDir, Vector3.up);
-            sun.color = night ? new Color(0.56f, 0.68f, 1.0f) : Color.Lerp(k.sun, new Color(k.sun.r * 0.86f, k.sun.g * 0.92f, k.sun.b * 1.0f), overcast);
-            sun.intensity = (night ? 0.34f * (1f - overcast * 0.25f) : sunIntensity) + flash * 1.8f;
-            sun.shadowStrength = night ? 0.68f : 0.90f;
+            Color sunCol = Color.Lerp(k.sun, new Color(k.sun.r * 0.86f, k.sun.g * 0.92f, k.sun.b * 1.0f), overcast);
+            Color moonCol = new Color(0.56f, 0.68f, 1.0f);
+            sun.color = Color.Lerp(moonCol, sunCol, sunW);
+            sun.intensity = Mathf.Lerp(0.34f * (1f - overcast * 0.25f), sunIntensity, sunW) + flash * 1.8f;
+            sun.shadowStrength = Mathf.Lerp(0.68f, 0.90f, sunW);
         }
 
         // ---- skybox
@@ -397,8 +482,27 @@ public class WorldAtmosphere : MonoBehaviour
             skyMat.SetColor("_GroundColor", Color.Lerp(k.ground, gray * 0.4f, overcast));
             skyMat.SetColor("_SunColor", night ? new Color(0.72f, 0.82f, 1f) * 0.85f : Color.Lerp(k.sun, new Color(0.75f, 0.8f, 0.9f), overcast) * (1f - overcast * 0.55f));
             skyMat.SetVector("_SunDir", new Vector4(sunDir.x, sunDir.y, sunDir.z, 0f));
-            skyMat.SetFloat("_SunSize", night ? 0.02f : Mathf.Lerp(0.028f, 0.05f, Mathf.Clamp01(1f - elev / 50f)));
-            skyMat.SetFloat("_Exposure", Mathf.Lerp(0.95f, 0.6f, overcast) + (night ? 0.05f : 0f));        }
+            skyMat.SetFloat("_SunSize", night ? 0.02f : Mathf.Lerp(0.026f, 0.036f, Mathf.Clamp01(1f - elev / 50f)));
+            skyMat.SetFloat("_Exposure", Mathf.Lerp(0.95f, 0.6f, overcast) + (night ? 0.05f : 0f));
+            if (skyReady && skyMat.HasProperty("_TexA"))
+            {
+                // v0.4.0: crossfade the real 360 panoramas across the day and keep the haze tint in step.
+                SampleSky(hour, out Texture2D sA, out Texture2D sB, out float sBlend, out float sRot, out float sExp, out Color sTint, out float sGamma, out float sHaze);
+                skyMat.SetTexture("_TexA", sA);
+                skyMat.SetTexture("_TexB", sB);
+                skyMat.SetFloat("_Blend", sBlend);
+                skyMat.SetFloat("_Rotation", sRot);
+                skyMat.SetFloat("_UseTex", 1f);
+                skyMat.SetColor("_TexTint", sTint);
+                skyMat.SetFloat("_Gamma", sGamma);
+                skyMat.SetFloat("_Overcast", Mathf.Clamp01(overcast * 0.85f));
+                skyMat.SetFloat("_Haze", Mathf.Lerp(sHaze, 0.55f, overcast));
+                skyMat.SetColor("_HorizonColor", Color.Lerp(horizon, fog, 0.45f) + Color.white * flash * 0.15f);
+                skyMat.SetFloat("_SunDisc", night ? 0.9f : Mathf.Lerp(2.0f, 2.6f, Mathf.Clamp01(1f - elev / 40f)));
+                // Per-phase panorama exposure (day 0.85 .. dusk 0.26 .. night 0.05), dimmed further when overcast.
+                skyMat.SetFloat("_Exposure", sExp * Mathf.Lerp(1f, 0.66f, overcast));
+            }
+        }
 
         // ---- fog + ambient
         RenderSettings.fog = true;
@@ -432,11 +536,19 @@ public class WorldAtmosphere : MonoBehaviour
         {
             // v0.3.3: natural water (teal shallows, deep blue, sky-coloured fresnel reflection).
             float tb = night ? 0.32f : Mathf.Clamp01(0.40f + (1f - overcast) * 0.60f) * Mathf.Lerp(1f, 0.76f, Mathf.Clamp01((k.sunIntensity - 0.5f) / 3f));
+            if (skyReady && skyMat != null)
+            {
+                // v0.4.0: the water's sky reflection follows the active panorama's horizon colour.
+                tb *= 1.08f;
+            }
             Color wm = night ? new Color(0.40f, 0.48f, 0.74f) : Color.white;
             Color shallow = Color.Lerp(waterShallow, new Color(0.05f, 0.36f, 0.38f), 0.35f);
             waterMat.SetColor("_DeepColor", waterDeep * (tb * 1.10f) * wm);
             waterMat.SetColor("_ShallowColor", shallow * (tb * 1.20f) * wm);
             waterMat.SetColor("_SkyTint", Color.Lerp(Color.white, k.horizon, 0.35f) * Mathf.Lerp(0.55f, 1f, tb) * wm);
+            // v0.4.0: distant water fades into the sky's own horizon haze (sea and sky meet without a seam).
+            Color hazeCol = Color.Lerp(horizon, fog, 0.5f);
+            waterMat.SetColor("_HazeColor", hazeCol * (night ? 0.50f : 1.0f) * (1f - overcast * 0.25f));
         }
 
         // ---- wet roads

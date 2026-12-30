@@ -89,7 +89,10 @@ public static class PerfStats
     private static int lastGcFrame = -1;
     private static long lastGcMemory;
 
-    private static ProfilerRecorder gcRecorder, drawRecorder, triRecorder;
+    private static ProfilerRecorder gcRecorder, drawRecorder, triRecorder, texRecorder;
+
+    /// <summary>v0.4.0: texture memory in bytes (Profiler counter, falls back to Texture.currentTextureMemory).</summary>
+    public static long TextureMemoryBytes { get; private set; }
 
     public static void Reset()
     {
@@ -109,6 +112,7 @@ public static class PerfStats
         gcRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
         drawRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
         triRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+        texRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Texture Memory");
         lastGcFrame = -1;
         lastGcMemory = GC.GetTotalMemory(false);
     }
@@ -158,6 +162,7 @@ public static class PerfStats
 
         RenderScale = Mathf.Max(ScalableBufferManager.widthScaleFactor, 0.01f);
 
+        TextureMemoryBytes = texRecorder.Valid && texRecorder.LastValue > 0 ? texRecorder.LastValue : (long)Texture.currentTextureMemory;
         if (gcRecorder.Valid)
         {
             GcBytesPerFrame = gcRecorder.LastValue;

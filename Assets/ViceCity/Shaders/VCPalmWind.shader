@@ -1,5 +1,17 @@
 Shader "ViceCity/PalmWind"
 {
+    // v0.4.0 palm wind.
+    //  * Height source for the sway weight:
+    //      _WindMode = 1  -> vertex colour R (baked height 0 at the trunk base .. 1 at the frond tips,
+    //                        V040_Palm_1_1.fbx and any mesh with the gradient baked in)
+    //      _WindMode = 0  -> object-space height above the palm origin, normalised by _PalmHeight
+    //                        (old PalmTreePack / V034 palms that have no vertex colours)
+    //  * Displacement is in WORLD METRES, so the amplitude does not depend on the palm's scale.
+    //  * _VCWind is one global vector set once per frame by WorldAtmosphere:
+    //      xy = wind direction in XZ (normalised), z = strength multiplier, w = 1 when valid.
+    //  * Works with GPU instancing (per-instance phase from the instance origin) and still degrades
+    //    gracefully if a mesh is statically batched (object matrix identity -> world-space phase).
+    //  * The ShadowCaster pass uses the same displacement so the frond shadows move with the leaves.
     Properties
     {
         _BaseMap ("Albedo (alpha cut-out)", 2D) = "white" {}
@@ -7,11 +19,13 @@ Shader "ViceCity/PalmWind"
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.35
         _SSSColor ("Translucency Tint", Color) = (0.62, 0.78, 0.28, 1)
         _Translucency ("Translucency", Range(0, 2)) = 0.85
-        _WindStrength ("Wind Strength (m)", Range(0, 1.5)) = 0.22
-        _WindSpeed ("Wind Speed", Range(0, 6)) = 1.4
-        _WindHeightBase ("Wind Base Height (local Y)", Float) = 21.0
-        _WindHeightRange ("Wind Height Range", Float) = 20.0
-        _Flutter ("Leaf Flutter", Range(0, 0.3)) = 0.035
+        [Header(Wind)]
+        _WindMode ("Height Source (0 = mesh height Y, 1 = vertex colour R)", Range(0, 1)) = 1
+        _PalmHeight ("Mesh Height for mode 0 (m)", Float) = 14.567
+        _WindStrength ("Wind Strength (m at frond tips)", Range(0, 0.6)) = 0.2
+        _WindSpeed ("Wind Speed", Range(0, 4)) = 1.0
+        _SwayPower ("Sway Weight Curve", Range(0.5, 4)) = 2.0
+        _Flutter ("Tip Flutter (m)", Range(0, 0.15)) = 0.04
     }
     SubShader
     {
@@ -37,12 +51,15 @@ Shader "ViceCity/PalmWind"
                 half4 _SSSColor;
                 half _Cutoff;
                 half _Translucency;
+                half _WindMode;
+                half _PalmHeight;
                 half _WindStrength;
                 half _WindSpeed;
-                half _WindHeightBase;
-                half _WindHeightRange;
+                half _SwayPower;
                 half _Flutter;
             CBUFFER_END
+
+            float4 _VCWind;   // global, set once per frame by WorldAtmosphere
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 
@@ -51,6 +68,7 @@ Shader "ViceCity/PalmWind"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                half4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct Varyings
@@ -62,18 +80,34 @@ Shader "ViceCity/PalmWind"
                 half fogFactor : TEXCOORD3;
             };
 
-            float3 WindOffset(float3 wp, float localY, half t)
+            float3 PalmWindOffsetWS(float3 wp, half h01, float3 originWS, half t)
             {
-                half sway = saturate((localY - _WindHeightBase) / max(_WindHeightRange, 0.001));
-                half phase = t * _WindSpeed;
-                float a = phase + wp.x * 0.35 + wp.z * 0.27;
-                float b = phase * 2.3 + wp.x * 0.9 + wp.z * 0.71;
-                float f = sin(phase * 4.1 + wp.x * 2.3 + wp.z * 1.9);
-                float3 off;
-                off.x = (sin(a) * 0.8 + sin(b) * 0.2) * _WindStrength * sway + f * _Flutter * sway;
-                off.z = (cos(a * 0.9 + 1.3) * 0.7 + sin(b * 1.1 + 0.4) * 0.25) * _WindStrength * sway + f * _Flutter * sway * 0.6;
-                off.y = sin(a * 1.7) * 0.12 * _WindStrength * sway;
-                return off;
+                half w = pow(saturate(h01), _SwayPower);
+                half valid = step(0.5h, _VCWind.w);
+                float2 dir = normalize(lerp(float2(0.86, 0.51), _VCWind.xy, valid));
+                half strengthMul = lerp((half)1.0, (half)_VCWind.z, valid);
+
+                // Per-palm phase from the instance origin (GPU instancing). A statically batched mesh
+                // has an identity object matrix, so fall back to a low-frequency world-space phase.
+                half batched = step(length(originWS.xz), 0.0001);
+                float2 phasePos = lerp(originWS.xz, wp.xz * 0.05, batched);
+                float phase = dot(phasePos, float2(0.173, 0.131)) + originWS.y * 0.07;
+
+                float tt = t * _WindSpeed;
+                // Slow bending sway (two octaves along the wind + a slight lateral swing) with a slow gust envelope.
+                half gust = 0.82 + 0.20 * sin(tt * 0.21 + phase * 0.4) + 0.10 * sin(tt * 0.47 + 1.3);
+                half sway = sin(tt * 0.95 + phase) * 0.62 + sin(tt * 1.63 + phase * 1.9 + 1.1) * 0.20;
+                half lateral = cos(tt * 0.71 + phase * 1.3 + 0.5) * 0.26;
+                float2 bend = (dir * sway + float2(-dir.y, dir.x) * lateral) * (gust * strengthMul * _WindStrength * w);
+
+                // Faster small flutter concentrated on the frond tips, varying across the crown.
+                half fl = sin(tt * 3.7 + wp.x * 2.3 + wp.z * 1.9 + phase)
+                        + 0.55 * sin(tt * 6.1 - wp.x * 3.1 + wp.z * 2.7 + phase * 2.1);
+                float2 fdir = dir + float2(-dir.y, dir.x) * cos(tt * 1.9 + phase * 1.7 + wp.z * 0.8);
+                float2 flutter = fdir * (fl * _Flutter * w * w * strengthMul * gust);
+
+                half lift = (sin(tt * 1.27 + phase * 1.4) * 0.5 + 0.5) * (_WindStrength * 0.18) * w * strengthMul;
+                return float3(bend.x + flutter.x, lift, bend.y + flutter.y);
             }
 
             Varyings vert(Attributes v)
@@ -81,7 +115,10 @@ Shader "ViceCity/PalmWind"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(v);
                 float3 wp = TransformObjectToWorld(v.positionOS.xyz);
-                wp += WindOffset(wp, v.positionOS.y, _Time.y);
+                float3 originWS = float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23);
+                half fromY = saturate(v.positionOS.y / max(_PalmHeight, 0.01h));
+                half h01 = lerp(fromY, v.color.r, step(0.5h, _WindMode));
+                wp += PalmWindOffsetWS(wp, h01, originWS, _Time.y);
                 o.positionWS = wp;
                 o.positionCS = TransformWorldToHClip(wp);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
@@ -144,12 +181,15 @@ Shader "ViceCity/PalmWind"
                 half4 _SSSColor;
                 half _Cutoff;
                 half _Translucency;
+                half _WindMode;
+                half _PalmHeight;
                 half _WindStrength;
                 half _WindSpeed;
-                half _WindHeightBase;
-                half _WindHeightRange;
+                half _SwayPower;
                 half _Flutter;
             CBUFFER_END
+
+            float4 _VCWind;
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 
@@ -160,6 +200,7 @@ Shader "ViceCity/PalmWind"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                half4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct Varyings
@@ -168,18 +209,30 @@ Shader "ViceCity/PalmWind"
                 float2 uv : TEXCOORD0;
             };
 
-            float3 WindOffsetShadow(float3 wp, float localY, half t)
+            float3 PalmWindOffsetShadowWS(float3 wp, half h01, float3 originWS, half t)
             {
-                half sway = saturate((localY - _WindHeightBase) / max(_WindHeightRange, 0.001));
-                half phase = t * _WindSpeed;
-                float a = phase + wp.x * 0.35 + wp.z * 0.27;
-                float b = phase * 2.3 + wp.x * 0.9 + wp.z * 0.71;
-                float f = sin(phase * 4.1 + wp.x * 2.3 + wp.z * 1.9);
-                float3 off;
-                off.x = (sin(a) * 0.8 + sin(b) * 0.2) * _WindStrength * sway + f * _Flutter * sway;
-                off.z = (cos(a * 0.9 + 1.3) * 0.7 + sin(b * 1.1 + 0.4) * 0.25) * _WindStrength * sway + f * _Flutter * sway * 0.6;
-                off.y = sin(a * 1.7) * 0.12 * _WindStrength * sway;
-                return off;
+                half w = pow(saturate(h01), _SwayPower);
+                half valid = step(0.5h, _VCWind.w);
+                float2 dir = normalize(lerp(float2(0.86, 0.51), _VCWind.xy, valid));
+                half strengthMul = lerp((half)1.0, (half)_VCWind.z, valid);
+
+                half batched = step(length(originWS.xz), 0.0001);
+                float2 phasePos = lerp(originWS.xz, wp.xz * 0.05, batched);
+                float phase = dot(phasePos, float2(0.173, 0.131)) + originWS.y * 0.07;
+
+                float tt = t * _WindSpeed;
+                half gust = 0.82 + 0.20 * sin(tt * 0.21 + phase * 0.4) + 0.10 * sin(tt * 0.47 + 1.3);
+                half sway = sin(tt * 0.95 + phase) * 0.62 + sin(tt * 1.63 + phase * 1.9 + 1.1) * 0.20;
+                half lateral = cos(tt * 0.71 + phase * 1.3 + 0.5) * 0.26;
+                float2 bend = (dir * sway + float2(-dir.y, dir.x) * lateral) * (gust * strengthMul * _WindStrength * w);
+
+                half fl = sin(tt * 3.7 + wp.x * 2.3 + wp.z * 1.9 + phase)
+                        + 0.55 * sin(tt * 6.1 - wp.x * 3.1 + wp.z * 2.7 + phase * 2.1);
+                float2 fdir = dir + float2(-dir.y, dir.x) * cos(tt * 1.9 + phase * 1.7 + wp.z * 0.8);
+                float2 flutter = fdir * (fl * _Flutter * w * w * strengthMul * gust);
+
+                half lift = (sin(tt * 1.27 + phase * 1.4) * 0.5 + 0.5) * (_WindStrength * 0.18) * w * strengthMul;
+                return float3(bend.x + flutter.x, lift, bend.y + flutter.y);
             }
 
             Varyings vertShadow(Attributes v)
@@ -187,7 +240,10 @@ Shader "ViceCity/PalmWind"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(v);
                 float3 wp = TransformObjectToWorld(v.positionOS.xyz);
-                wp += WindOffsetShadow(wp, v.positionOS.y, _Time.y);
+                float3 originWS = float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23);
+                half fromY = saturate(v.positionOS.y / max(_PalmHeight, 0.01h));
+                half h01 = lerp(fromY, v.color.r, step(0.5h, _WindMode));
+                wp += PalmWindOffsetShadowWS(wp, h01, originWS, _Time.y);
                 float3 nWS = TransformObjectToWorldNormal(v.normalOS);
                 o.positionCS = TransformWorldToHClip(ApplyShadowBias(wp, nWS, _LightDirection));
                 #if UNITY_REVERSED_Z

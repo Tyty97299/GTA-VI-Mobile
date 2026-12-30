@@ -356,11 +356,14 @@ public static partial class V034Builder
         frond.SetFloat("_Cutoff", 0.35f);
         frond.SetColor("_SSSColor", new Color(0.55f, 0.72f, 0.22f, 1f));
         frond.SetFloat("_Translucency", 0.55f);
-        frond.SetFloat("_WindStrength", 22f);
-        frond.SetFloat("_WindSpeed", 1.1f);
-        frond.SetFloat("_WindHeightBase", 16f);
-        frond.SetFloat("_WindHeightRange", 26f);
-        frond.SetFloat("_Flutter", 0.35f);
+        // v0.4.0 palm wind: displacement is in world metres (0.20 m at the frond tips, 0.04 m flutter),
+        // weight from object-space height above the palm origin (the old palm mesh has no vertex colours).
+        frond.SetFloat("_WindMode", 0f);
+        frond.SetFloat("_PalmHeight", 43.7f);
+        frond.SetFloat("_WindStrength", 0.20f);
+        frond.SetFloat("_WindSpeed", 1.0f);
+        frond.SetFloat("_SwayPower", 2.0f);
+        frond.SetFloat("_Flutter", 0.04f);
         frond.enableInstancing = true;
         frond = SaveMat(frond, MatDir + "/Palm", "V034_Palm_Leaf");
 

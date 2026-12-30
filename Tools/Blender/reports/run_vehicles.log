@@ -1,0 +1,33 @@
+[v040] ---- SportCar_3
+FBX version: 7300
+[v040] source bbox lo=(-2.013, -4.365, -1.549) hi=(2.013, 4.365, 1.548) -> scale 0.53263 (length 4.65 m)
+FBX version: 7400
+[v040] wheel: radius 0.373 m (src 0.356 -> scale 1.046), half width 0.169, X=+-0.857, front Y=-1.438 rear Y=1.465
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_SportCar_3.fbx'
+export finished in 0.4535 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_SportCar_3.fbx objects=15 lods={0: 31489, 1: 14164, 2: 6295} bbox=[-1.072..1.072, -2.326..2.325, -0.000..1.650] mats=['Car_Body', 'Plastic', 'Front_Window', 'Under_Car', 'Projector', 'Windows', 'Mud', 'Rear_Light', 'Front_Light', 'Steel', 'Wheel'] OK
+[v040] SportCar_3 tris original=31501 lod0=31489 lod1=14164 lod2=6295 materials=['Car_Body', 'Plastic', 'Front_Window', 'Under_Car', 'Projector', 'Windows', 'Mud', 'Rear_Light', 'Front_Light', 'Steel', 'Wheel']
+[v040] ---- R1
+FBX version: 7400
+Info: Removed 3 slots
+[v040]   wheel FrontLeft  centre=(0.972, -1.322, 0.370)
+[v040]   wheel FrontRight centre=(-0.970, -1.322, 0.370)
+[v040]   wheel RearLeft   centre=(0.968, 1.402, 0.354)
+[v040]   wheel RearRight  centre=(-0.963, 1.402, 0.354)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_R1.fbx'
+export finished in 0.2080 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_R1.fbx objects=15 lods={0: 16402, 1: 7379, 2: 3274} bbox=[-1.135..1.137, -2.282..2.244, -0.002..1.017] mats=['R1_Body', 'R1_Glass', 'R1_Steering', 'R1_HeadLight', 'R1_RearLight', 'R1_Wheel'] OK
+[v040] R1 tris original=16402 lod0=16402 lod1=7379 lod2=3274 (source LOD1=2964 LOD2=1092) materials=['R1_Body', 'R1_Glass', 'R1_Steering', 'R1_HeadLight', 'R1_RearLight', 'R1_Wheel']
+asset                original    lod0    lod1    lod2 ratio1 ratio2  materials  fbx / verify
+V040_SportCar_3         31501   31489   14164    6295  45.0%  20.0%  Assets/ViceCity/V040/Models/V040_SportCar_3.fbx  [OK]
+    note: 29089 shell + 4 x 603 wheel from Wheel.fbx | materials: Car_Body, Plastic, Front_Window, Under_Car, Projector, Windows, Mud, Rear_Light, Front_Light, Steel, Wheel | bbox [-1.0719, -2.3259, -0.0] .. [1.0719, 2.3253, 1.6502]
+V040_R1                 16402   16402    7379    3274  45.0%  20.0%  Assets/ViceCity/V040/Models/V040_R1.fbx  [OK]
+    note: source LOD0 set; source LOD1=2964 LOD2=1092 replaced | materials: R1_Body, R1_Glass, R1_Steering, R1_HeadLight, R1_RearLight, R1_Wheel | bbox [-1.1346, -2.2822, -0.0022] .. [1.1373, 2.2441, 1.0171]
+[v040] VEHICLES DONE OK
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit

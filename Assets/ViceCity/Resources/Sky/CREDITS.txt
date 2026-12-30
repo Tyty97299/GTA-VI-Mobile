@@ -1,0 +1,5 @@
+v0.4.0 sky panoramas - Poly Haven (CC0, public domain)
+vc_sky_day.hdr  <-  https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky  (2K HDR equirectangular)
+vc_sky_golden.hdr  <-  https://polyhaven.com/a/qwantani_sunset_puresky  (2K HDR equirectangular)
+vc_sky_dusk.hdr  <-  https://polyhaven.com/a/qwantani_dusk_2_puresky  (2K HDR equirectangular)
+vc_sky_night.hdr  <-  https://polyhaven.com/a/qwantani_night_puresky  (2K HDR equirectangular)

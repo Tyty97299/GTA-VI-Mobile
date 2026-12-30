@@ -21,8 +21,8 @@ public static class iPhoneBuildSetup
     public const string CompanyName = "GTA VI Mobile";
     public const string ProductName = "GTA VI Mobile";
     public const string BundleIdentifier = "com.tyty97299.gtavimobile";
-    public const string BundleVersion = "0.3.5";
-    public const string BuildNumber = "8";
+    public const string BundleVersion = "0.4.0";
+    public const string BuildNumber = "9";
     public const string RequestedMinimumOSVersion = "15.0";
     public const string ScenePath = "Assets/Scenes/ViceCity.unity";
     public const string BuildOutputDirectory = "Builds/iOS";

@@ -1,0 +1,91 @@
+[v040]   V040_Hotel_Deco_A_LOD0: bevel applied, dropped 322 zero-area faces (7268 -> 6946 polys)
+[v040]   V040_Hotel_Deco_A LOD1: base(unbevelled)=3384 target=4747 got=3384 ratio=1.000 (28.5% of LOD0)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Hotel_Deco_A.fbx'
+export finished in 0.0490 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Hotel_Deco_A.fbx objects=2 lods={0: 11868, 1: 3384} bbox=[-4.340..4.340, -1.027..12.085, -0.000..16.000] mats=['Stucco', 'DarkGlass', 'Trim', 'Concrete', 'Metal'] OK
+[v040] V040_Hotel_Deco_A tris lod0=11868 lod1=3384 size(x,y,z)=[8.68, 13.11, 16.0] mats=['Stucco', 'DarkGlass', 'Trim', 'Concrete', 'Metal']
+[v040]   V040_Hotel_Deco_B_LOD0: bevel applied, dropped 660 zero-area faces (14466 -> 13806 polys)
+[v040]   V040_Hotel_Deco_B LOD1: base(unbevelled)=6716 target=9432 got=6716 ratio=1.000 (28.5% of LOD0)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Hotel_Deco_B.fbx'
+export finished in 0.0833 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Hotel_Deco_B.fbx objects=2 lods={0: 23580, 1: 6716} bbox=[-4.300..4.460, -1.027..12.220, -0.000..21.600] mats=['Stucco', 'DarkGlass', 'Trim', 'Concrete', 'Metal'] OK
+[v040] V040_Hotel_Deco_B tris lod0=23580 lod1=6716 size(x,y,z)=[8.76, 13.25, 21.6] mats=['Stucco', 'DarkGlass', 'Trim', 'Concrete', 'Metal']
+[v040]   V040_Hotel_Deco_C_LOD0: bevel applied, dropped 180 zero-area faces (4458 -> 4278 polys)
+[v040]   V040_Hotel_Deco_C LOD1: base(unbevelled)=2092 target=2930 got=2092 ratio=1.000 (28.6% of LOD0)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Hotel_Deco_C.fbx'
+export finished in 0.0305 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Hotel_Deco_C.fbx objects=2 lods={0: 7324, 1: 2092} bbox=[-4.380..4.380, -1.027..12.380, -0.000..9.390] mats=['Stucco', 'DarkGlass', 'Trim', 'Metal'] OK
+[v040] V040_Hotel_Deco_C tris lod0=7324 lod1=2092 size(x,y,z)=[8.76, 13.41, 9.39] mats=['Stucco', 'DarkGlass', 'Trim', 'Metal']
+[v040]   V040_Causeway_Span_LOD0: bevel applied, dropped 48 zero-area faces (1938 -> 1890 polys)
+[v040]   V040_Causeway_Span LOD1: base(unbevelled)=944 target=1294 got=944 ratio=1.000 (29.2% of LOD0)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Causeway_Span.fbx'
+export finished in 0.0221 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Causeway_Span.fbx objects=2 lods={0: 3236, 1: 944} bbox=[-6.000..6.000, -12.000..12.000, -0.000..6.720] mats=['Trim', 'Asphalt', 'Concrete', 'Metal'] OK
+[v040] V040_Causeway_Span tris lod0=3236 lod1=944 size(x,y,z)=[12.0, 24.0, 6.72] mats=['Trim', 'Asphalt', 'Concrete', 'Metal']
+[v040]   V040_Causeway_Ramp_LOD0: bevel applied, dropped 20 zero-area faces (2166 -> 2146 polys)
+[v040]   V040_Causeway_Ramp LOD1: base(unbevelled)=1040 target=1442 got=1040 ratio=1.000 (28.8% of LOD0)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Causeway_Ramp.fbx'
+export finished in 0.0226 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Causeway_Ramp.fbx objects=2 lods={0: 3606, 1: 1040} bbox=[-6.000..6.000, -0.003..48.003, -1.350..6.692] mats=['Trim', 'Asphalt', 'Concrete', 'Metal'] OK
+[v040] V040_Causeway_Ramp tris lod0=3606 lod1=1040 size(x,y,z)=[12.0, 48.01, 8.04] mats=['Trim', 'Asphalt', 'Concrete', 'Metal']
+[v040]   V040_Road_Straight_LOD0: bevel applied, dropped 32 zero-area faces (130 -> 98 polys)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Road_Straight.fbx'
+export finished in 0.0087 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Road_Straight.fbx objects=1 lods={0: 156} bbox=[-4.000..4.000, -0.000..12.000, -0.250..0.006] mats=['Trim', 'Asphalt'] OK
+[v040] V040_Road_Straight tris lod0=156 lod1=0 size(x,y,z)=[8.0, 12.0, 0.26] mats=['Trim', 'Asphalt']
+[v040]   V040_Road_Crosswalk_LOD0: bevel applied, dropped 104 zero-area faces (364 -> 260 polys)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Road_Crosswalk.fbx'
+export finished in 0.0112 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Road_Crosswalk.fbx objects=1 lods={0: 408} bbox=[-4.000..4.000, -0.000..12.000, -0.250..0.006] mats=['Trim', 'Asphalt'] OK
+[v040] V040_Road_Crosswalk tris lod0=408 lod1=0 size(x,y,z)=[8.0, 12.0, 0.26] mats=['Trim', 'Asphalt']
+[v040]   V040_Curb_Sidewalk_LOD0: bevel applied, dropped 2 zero-area faces (103 -> 101 polys)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Curb_Sidewalk.fbx'
+export finished in 0.0084 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Curb_Sidewalk.fbx objects=1 lods={0: 168} bbox=[-0.450..2.050, -0.000..12.000, -0.250..0.190] mats=['Concrete'] OK
+[v040] V040_Curb_Sidewalk tris lod0=168 lod1=0 size(x,y,z)=[2.5, 12.0, 0.44] mats=['Concrete']
+[v040]   V040_Boardwalk_Plank_LOD0: bevel applied, dropped 0 zero-area faces (2210 -> 2210 polys)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Boardwalk_Plank.fbx'
+export finished in 0.0141 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Boardwalk_Plank.fbx objects=1 lods={0: 3740} bbox=[-2.000..2.000, 0.000..12.000, -0.000..0.184] mats=['WoodDeck'] OK
+[v040] V040_Boardwalk_Plank tris lod0=3740 lod1=0 size(x,y,z)=[4.0, 12.0, 0.18] mats=['WoodDeck']
+asset                     lod0    lod1    lod2  size x,y,z (m)               materials  |  fbx  [verify]
+V040_Hotel_Deco_A        11868    3384       0  [8.68, 13.11, 16.0]          Stucco, DarkGlass, Trim, Concrete, Metal  |  Assets/ViceCity/V040/Models/V040_Hotel_Deco_A.fbx  [OK]
+    note: 3-storey stepped Art Deco hotel; 2 awning mount frames (z=3.16, out 1.0 m); 6 eyebrows | 8 x 12 m, front y=0, base z=0 | bbox [-4.34, -1.0275, -0.0] .. [4.34, 12.085, 16.0]
+V040_Hotel_Deco_B        23580    6716       0  [8.76, 13.25, 21.6]          Stucco, DarkGlass, Trim, Concrete, Metal  |  Assets/ViceCity/V040/Models/V040_Hotel_Deco_B.fbx  [OK]
+    note: 5-storey corner-tower hotel; chamfered tower, 4 streamline eyebrows, 4 balconies, awning mounts (z=3.30) | 8 x 12 m, front y=0, base z=0 | bbox [-4.3, -1.0275, -0.0] .. [4.46, 12.22, 21.6]
+V040_Hotel_Deco_C         7324    2092       0  [8.76, 13.41, 9.39]          Stucco, DarkGlass, Trim, Metal  |  Assets/ViceCity/V040/Models/V040_Hotel_Deco_C.fbx  [OK]
+    note: 2-storey streamline hotel; ribbon windows, wrap-around eyebrows, stepped parapet, awning mounts (z=2.92) | 8 x 12 m, front y=0, base z=0 | bbox [-4.38, -1.0275, -0.0] .. [4.38, 12.38, 9.39]
+V040_Causeway_Span        3236     944       0  [12.0, 24.0, 6.72]           Trim, Asphalt, Concrete, Metal  |  Assets/ViceCity/V040/Models/V040_Causeway_Span.fbx  [OK]
+    note: elevated causeway span: asphalt deck, raised curbs, walkways, Jersey barriers, metal guardrails, 2 hammerhead piers, 4 light pads | 24 x 12 m (y -12..+12), road z=5.0, piers y=+-6 | bbox [-6.0, -12.0, -0.0] .. [6.0, 12.0, 6.72]
+V040_Causeway_Ramp        3606    1040       0  [12.0, 48.01, 8.04]          Trim, Asphalt, Concrete, Metal  |  Assets/ViceCity/V040/Models/V040_Causeway_Ramp.fbx  [OK]
+    note: causeway ramp: same cross-section as the span; 2 hammerhead piers, 4 light pads, sloped guardrails + markings; low-end substructure sits 1.35 m below grade (hidden) | 48 x 12 m (y 0..48), road z 0 -> 5.0 (10.4 %), piers y=22/40 | bbox [-6.0, -0.0034, -1.35] .. [6.0, 48.0034, 6.6923]
+V040_Road_Straight         156       0       0  [8.0, 12.0, 0.26]            Trim, Asphalt  |  Assets/ViceCity/V040/Models/V040_Road_Straight.fbx  [OK]
+    note: straight 2-lane asphalt tile; centre dashes (3 m / 3 m) + solid edge lines; tiles every 12 m | 8 x 12 m (x -4..4, y 0..12), road z=0, slab to z=-0.25 | bbox [-4.0, -0.0, -0.25] .. [4.0, 12.0, 0.006]
+V040_Road_Crosswalk        408       0       0  [8.0, 12.0, 0.26]            Trim, Asphalt  |  Assets/ViceCity/V040/Models/V040_Road_Crosswalk.fbx  [OK]
+    note: crosswalk tile: 8 bars (0.6 m wide, 3.6 m long, 1.0 m pitch), stop bar y 7.5..7.82 | 8 x 12 m (x -4..4, y 0..12), road z=0, slab to z=-0.25 | bbox [-4.0, -0.0, -0.25] .. [4.0, 12.0, 0.006]
+V040_Curb_Sidewalk         168       0       0  [2.5, 12.0, 0.44]            Concrete  |  Assets/ViceCity/V040/Models/V040_Curb_Sidewalk.fbx  [OK]
+    note: raised rounded curb (top z=0.19, R0.12 bullnose) + gutter channel (z 0..-0.008) + sidewalk (top z=0.18); origin on the road edge | 12 m long (y 0..12); gutter x -0.45..0, curb x 0..0.25, sidewalk x 0.25..2.05 | bbox [-0.45, -0.0, -0.25] .. [2.05, 12.0, 0.19]
+V040_Boardwalk_Plank      3740       0       0  [4.0, 12.0, 0.18]            WoodDeck  |  Assets/ViceCity/V040/Models/V040_Boardwalk_Plank.fbx  [OK]
+    note: boardwalk tile: 80 planks (0.142 m + 8 mm gap), 3 stringers, 2 bearers; top flush with sidewalk (z=0.18) | 4 x 12 m (x -2..2, y 0..12), plank tops z=0.18 | bbox [-2.0, 0.0, -0.0] .. [2.0, 12.0, 0.184]
+[v040] KIT DONE records=9 OK
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit

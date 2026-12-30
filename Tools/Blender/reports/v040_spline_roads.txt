@@ -1,0 +1,17 @@
+mats: asphalt=V035_Asphalt concrete=V035_CurbConcrete metal=MI_MetalDark lamp=MI_Emit_LampWarm
+spline: knots=8 length=206,9m samples=207 maxY=5,05
+traffic loop: points=566
+palms placed=3 (model found)
+  Causeway Deck: verts=13780 tris=6812 mats=3
+  Causeway Piers: verts=672 tris=336 mats=1
+  Causeway Lamps: verts=792 tris=396 mats=2
+  V040_Palm_1_1_LOD0: verts=12187 tris=7456 mats=3
+  V040_Palm_1_1_LOD1: verts=6962 tris=3352 mats=3
+  V040_Palm_1_1_LOD2: verts=3633 tris=1489 mats=3
+  V040_Palm_1_1_LOD0: verts=12187 tris=7456 mats=3
+  V040_Palm_1_1_LOD1: verts=6962 tris=3352 mats=3
+  V040_Palm_1_1_LOD2: verts=3633 tris=1489 mats=3
+  V040_Palm_1_1_LOD0: verts=12187 tris=7456 mats=3
+  V040_Palm_1_1_LOD1: verts=6962 tris=3352 mats=3
+  V040_Palm_1_1_LOD2: verts=3633 tris=1489 mats=3
+total render tris=44435

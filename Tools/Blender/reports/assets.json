@@ -1,0 +1,429 @@
+[
+ {
+  "asset": "V040_Boardwalk_Plank",
+  "original_tris": 3740,
+  "note": "boardwalk tile: 80 planks (0.142 m + 8 mm gap), 3 stringers, 2 bearers; top flush with sidewalk (z=0.18) | 4 x 12 m (x -2..2, y 0..12), plank tops z=0.18",
+  "lod0_tris": 3740,
+  "lod1_tris": 0,
+  "lod2_tris": 0,
+  "materials": [
+   "WoodDeck"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Boardwalk_Plank.fbx",
+  "bbox_min": [
+   -2.0,
+   0.0,
+   -0.0
+  ],
+  "bbox_max": [
+   2.0,
+   12.0,
+   0.184
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 3740
+  },
+  "size_xyz": [
+   4.0,
+   12.0,
+   0.18
+  ]
+ },
+ {
+  "asset": "V040_Causeway_Ramp",
+  "original_tris": 3606,
+  "note": "causeway ramp: same cross-section as the span; 2 hammerhead piers, 4 light pads, sloped guardrails + markings; low-end substructure sits 1.35 m below grade (hidden) | 48 x 12 m (y 0..48), road z 0 -> 5.0 (10.4 %), piers y=22/40",
+  "lod0_tris": 3606,
+  "lod1_tris": 1040,
+  "lod2_tris": 0,
+  "materials": [
+   "Trim",
+   "Asphalt",
+   "Concrete",
+   "Metal"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Causeway_Ramp.fbx",
+  "bbox_min": [
+   -6.0,
+   -0.0034,
+   -1.35
+  ],
+  "bbox_max": [
+   6.0,
+   48.0034,
+   6.6923
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 3606,
+   "1": 1040
+  },
+  "size_xyz": [
+   12.0,
+   48.01,
+   8.04
+  ]
+ },
+ {
+  "asset": "V040_Causeway_Span",
+  "original_tris": 3236,
+  "note": "elevated causeway span: asphalt deck, raised curbs, walkways, Jersey barriers, metal guardrails, 2 hammerhead piers, 4 light pads | 24 x 12 m (y -12..+12), road z=5.0, piers y=+-6",
+  "lod0_tris": 3236,
+  "lod1_tris": 944,
+  "lod2_tris": 0,
+  "materials": [
+   "Trim",
+   "Asphalt",
+   "Concrete",
+   "Metal"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Causeway_Span.fbx",
+  "bbox_min": [
+   -6.0,
+   -12.0,
+   -0.0
+  ],
+  "bbox_max": [
+   6.0,
+   12.0,
+   6.72
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 3236,
+   "1": 944
+  },
+  "size_xyz": [
+   12.0,
+   24.0,
+   6.72
+  ]
+ },
+ {
+  "asset": "V040_Curb_Sidewalk",
+  "original_tris": 168,
+  "note": "raised rounded curb (top z=0.19, R0.12 bullnose) + gutter channel (z 0..-0.008) + sidewalk (top z=0.18); origin on the road edge | 12 m long (y 0..12); gutter x -0.45..0, curb x 0..0.25, sidewalk x 0.25..2.05",
+  "lod0_tris": 168,
+  "lod1_tris": 0,
+  "lod2_tris": 0,
+  "materials": [
+   "Concrete"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Curb_Sidewalk.fbx",
+  "bbox_min": [
+   -0.45,
+   -0.0,
+   -0.25
+  ],
+  "bbox_max": [
+   2.05,
+   12.0,
+   0.19
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 168
+  },
+  "size_xyz": [
+   2.5,
+   12.0,
+   0.44
+  ]
+ },
+ {
+  "asset": "V040_Hotel_Deco_A",
+  "original_tris": 11868,
+  "note": "3-storey stepped Art Deco hotel; 2 awning mount frames (z=3.16, out 1.0 m); 6 eyebrows | 8 x 12 m, front y=0, base z=0",
+  "lod0_tris": 11868,
+  "lod1_tris": 3384,
+  "lod2_tris": 0,
+  "materials": [
+   "Stucco",
+   "DarkGlass",
+   "Trim",
+   "Concrete",
+   "Metal"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Hotel_Deco_A.fbx",
+  "bbox_min": [
+   -4.34,
+   -1.0275,
+   -0.0
+  ],
+  "bbox_max": [
+   4.34,
+   12.085,
+   16.0
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 11868,
+   "1": 3384
+  },
+  "size_xyz": [
+   8.68,
+   13.11,
+   16.0
+  ]
+ },
+ {
+  "asset": "V040_Hotel_Deco_B",
+  "original_tris": 23580,
+  "note": "5-storey corner-tower hotel; chamfered tower, 4 streamline eyebrows, 4 balconies, awning mounts (z=3.30) | 8 x 12 m, front y=0, base z=0",
+  "lod0_tris": 23580,
+  "lod1_tris": 6716,
+  "lod2_tris": 0,
+  "materials": [
+   "Stucco",
+   "DarkGlass",
+   "Trim",
+   "Concrete",
+   "Metal"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Hotel_Deco_B.fbx",
+  "bbox_min": [
+   -4.3,
+   -1.0275,
+   -0.0
+  ],
+  "bbox_max": [
+   4.46,
+   12.22,
+   21.6
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 23580,
+   "1": 6716
+  },
+  "size_xyz": [
+   8.76,
+   13.25,
+   21.6
+  ]
+ },
+ {
+  "asset": "V040_Hotel_Deco_C",
+  "original_tris": 7324,
+  "note": "2-storey streamline hotel; ribbon windows, wrap-around eyebrows, stepped parapet, awning mounts (z=2.92) | 8 x 12 m, front y=0, base z=0",
+  "lod0_tris": 7324,
+  "lod1_tris": 2092,
+  "lod2_tris": 0,
+  "materials": [
+   "Stucco",
+   "DarkGlass",
+   "Trim",
+   "Metal"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Hotel_Deco_C.fbx",
+  "bbox_min": [
+   -4.38,
+   -1.0275,
+   -0.0
+  ],
+  "bbox_max": [
+   4.38,
+   12.38,
+   9.39
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 7324,
+   "1": 2092
+  },
+  "size_xyz": [
+   8.76,
+   13.41,
+   9.39
+  ]
+ },
+ {
+  "asset": "V040_Palm_1_1",
+  "original_tris": 7456,
+  "note": "Palm_1_1.fbx; vertex colour R = height 0..1 (linear)",
+  "lod0_tris": 7456,
+  "lod1_tris": 3352,
+  "lod2_tris": 1489,
+  "materials": [
+   "Palm_Center",
+   "Palm_Trunk",
+   "Palm_Leaf"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Palm_1_1.fbx",
+  "bbox_min": [
+   -3.3005,
+   -3.5259,
+   -0.0
+  ],
+  "bbox_max": [
+   3.5689,
+   3.4157,
+   14.5672
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 7456,
+   "1": 3352,
+   "2": 1489
+  },
+  "vertex_color": {
+   "lo_z": -0.0,
+   "hi_z": 14.567,
+   "R_at_base": 0.0,
+   "R_at_tip": 1.0,
+   "z0": -0.0,
+   "z1": 14.567,
+   "domain": "CORNER",
+   "dtype": "BYTE_COLOR",
+   "name": "VertexColors"
+  }
+ },
+ {
+  "asset": "V040_R1",
+  "original_tris": 16402,
+  "note": "source LOD0 set; source LOD1=2964 LOD2=1092 replaced",
+  "lod0_tris": 16402,
+  "lod1_tris": 7379,
+  "lod2_tris": 3274,
+  "materials": [
+   "R1_Body",
+   "R1_Glass",
+   "R1_Steering",
+   "R1_HeadLight",
+   "R1_RearLight",
+   "R1_Wheel"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_R1.fbx",
+  "bbox_min": [
+   -1.1346,
+   -2.2822,
+   -0.0022
+  ],
+  "bbox_max": [
+   1.1373,
+   2.2441,
+   1.0171
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 16402,
+   "1": 7379,
+   "2": 3274
+  }
+ },
+ {
+  "asset": "V040_Road_Crosswalk",
+  "original_tris": 408,
+  "note": "crosswalk tile: 8 bars (0.6 m wide, 3.6 m long, 1.0 m pitch), stop bar y 7.5..7.82 | 8 x 12 m (x -4..4, y 0..12), road z=0, slab to z=-0.25",
+  "lod0_tris": 408,
+  "lod1_tris": 0,
+  "lod2_tris": 0,
+  "materials": [
+   "Trim",
+   "Asphalt"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Road_Crosswalk.fbx",
+  "bbox_min": [
+   -4.0,
+   -0.0,
+   -0.25
+  ],
+  "bbox_max": [
+   4.0,
+   12.0,
+   0.006
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 408
+  },
+  "size_xyz": [
+   8.0,
+   12.0,
+   0.26
+  ]
+ },
+ {
+  "asset": "V040_Road_Straight",
+  "original_tris": 156,
+  "note": "straight 2-lane asphalt tile; centre dashes (3 m / 3 m) + solid edge lines; tiles every 12 m | 8 x 12 m (x -4..4, y 0..12), road z=0, slab to z=-0.25",
+  "lod0_tris": 156,
+  "lod1_tris": 0,
+  "lod2_tris": 0,
+  "materials": [
+   "Trim",
+   "Asphalt"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_Road_Straight.fbx",
+  "bbox_min": [
+   -4.0,
+   -0.0,
+   -0.25
+  ],
+  "bbox_max": [
+   4.0,
+   12.0,
+   0.006
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": null,
+  "verified_lods": {
+   "0": 156
+  },
+  "size_xyz": [
+   8.0,
+   12.0,
+   0.26
+  ]
+ },
+ {
+  "asset": "V040_SportCar_3",
+  "original_tris": 31501,
+  "note": "29089 shell + 4 x 603 wheel from Wheel.fbx",
+  "lod0_tris": 31489,
+  "lod1_tris": 14164,
+  "lod2_tris": 6295,
+  "materials": [
+   "Car_Body",
+   "Plastic",
+   "Front_Window",
+   "Under_Car",
+   "Projector",
+   "Windows",
+   "Mud",
+   "Rear_Light",
+   "Front_Light",
+   "Steel",
+   "Wheel"
+  ],
+  "fbx": "Assets/ViceCity/V040/Models/V040_SportCar_3.fbx",
+  "bbox_min": [
+   -1.0719,
+   -2.3259,
+   -0.0
+  ],
+  "bbox_max": [
+   1.0719,
+   2.3253,
+   1.6502
+  ],
+  "verify_ok": true,
+  "wheel_radius_m": 0.3728,
+  "verified_lods": {
+   "0": 31489,
+   "1": 14164,
+   "2": 6295
+  }
+ }
+]

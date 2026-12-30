@@ -1,0 +1,19 @@
+=== V040 palm wind fix ===
+V034_Palm_Leaf: shader=ViceCity/PalmWind instancing=True mode=0 palmHeight=43,70m strength=0,2 speed=1 swayPower=2 flutter=0,04
+V040 materials: leaf=True trunk=True center=True | V040_Palm_Leaf mode=1
+V034_Palm instances=184 transformsScanned=736 batchingStaticBefore=552 cleared=552 sceneSaved=True
+legacy M_PalmLeaf renderers (no wind): 3 -> Palm Trees_LOD2 (Universal Render Pipeline/Lit), Palm Trees (Universal Render Pipeline/Lit), Palm Trees_LOD1 (Universal Render Pipeline/Lit)
+
+--- proof run (Play Mode, Editor) ---
+palms: LODGroups=185 renderers=555 leafMat=V034_Palm_Leaf shader=ViceCity/PalmWind mode=0 strength=0,2 flutter=0,04 instancing=True
+global _VCWind=(0.854, 0.520, 0.956, 1.000) time=1,73
+CONTROL wind OFF: t 2,195 -> 3,986 s
+  diff control_wind_off_t0_vs_t1_5: changedPx(>12)=277 (0,03% of frame) changedPx(>4)=1171 meanAbs=0,033 maxDelta=207 bbox=(0,231)-(1279,280) [1280x50 px]
+WIND ON frames at t=4,946, 6,682, 8,619 s (dt=3,673 s)
+  diff t0_vs_t1_5: changedPx(>12)=8827 (0,96% of frame) changedPx(>4)=16209 meanAbs=0,502 maxDelta=202 bbox=(0,130)-(1279,528) [1280x399 px]
+  diff t1_5_vs_t3_0: changedPx(>12)=10316 (1,12% of frame) changedPx(>4)=17807 meanAbs=0,582 maxDelta=207 bbox=(0,132)-(1279,528) [1280x397 px]
+  diff t0_vs_t3_0: changedPx(>12)=12621 (1,37% of frame) changedPx(>4)=21582 meanAbs=0,871 maxDelta=207 bbox=(0,130)-(1279,527) [1280x398 px]
+global _VCWind (on)=(0.809, 0.587, 1.063, 1.000)
+palm-heavy wind ON : FPS=19,7 avgMs=50,85 worstMs=101,60 drawCalls=492 tris=342669 scale=1,00 | 2nd window: FPS=20,1 avgMs=49,79 worstMs=81,63 drawCalls=492 tris=342669
+palm-heavy wind OFF: FPS=21,5 avgMs=46,49 worstMs=112,06 drawCalls=669 tris=400290 scale=1,00 | 2nd window: FPS=21,1 avgMs=47,38 worstMs=61,68 drawCalls=819 tris=418888
+screen=1475x1032 renderPipeline=null quality=Mobile

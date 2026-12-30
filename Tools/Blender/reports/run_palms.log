@@ -1,0 +1,25 @@
+FBX version: 7700
+[v040] palm: merged duplicates, flipped 1486 downward frond cards, materials=['Palm_Center', 'Palm_Trunk', 'Palm_Leaf']
+[v040] palm trunk axis at x=0.038 y=-0.002 (trunk verts=1641)
+[v040] palm vertex colour R gradient over z -0.000..14.567 m
+[v040] palm trunk axis at x=0.050 y=-0.006 (trunk verts=637)
+[v040] palm vertex colour R gradient over z -0.000..14.567 m
+[v040] palm LOD1: ratios={'Palm_Center': 0.381, 'Palm_Trunk': 0.381, 'Palm_Leaf': 0.8} tris=3352 (45.0% of LOD0)
+[v040] palm trunk axis at x=0.046 y=-0.005 (trunk verts=238)
+[v040] palm vertex colour R gradient over z -0.000..14.567 m
+[v040] palm LOD2: ratios={'Palm_Center': 0.141, 'Palm_Trunk': 0.141, 'Palm_Leaf': 0.5} tris=1489 (20.0% of LOD0)
+
+FBX export starting... 'D:/Creations/GTA VI Mobile/GTA VI Mobile/Assets/ViceCity/V040/Models/V040_Palm_1_1.fbx'
+export finished in 0.0544 sec.
+FBX version: 7400
+[v040] VERIFY Assets/ViceCity/V040/Models/V040_Palm_1_1.fbx objects=3 lods={0: 7456, 1: 3352, 2: 1489} bbox=[-3.300..3.569, -3.526..3.416, -0.000..14.567] mats=['Palm_Center', 'Palm_Trunk', 'Palm_Leaf'] OK
+FBX version: 7400
+[v040] palm vertex colour check (V040_Palm_1_1_LOD0): {'lo_z': -0.0, 'hi_z': 14.567, 'R_at_base': 0.0, 'R_at_tip': 1.0, 'z0': -0.0, 'z1': 14.567, 'domain': 'CORNER', 'dtype': 'BYTE_COLOR', 'name': 'VertexColors'}
+[v040] PALM tris original=7456 lod0=7456 lod1=3352 lod2=1489 materials=['Palm_Center', 'Palm_Trunk', 'Palm_Leaf']
+asset                original    lod0    lod1    lod2     r1     r2  fbx  [verify]
+V040_Palm_1_1            7456    7456    3352    1489  45.0%  20.0%  Assets/ViceCity/V040/Models/V040_Palm_1_1.fbx  [OK]
+    materials: Palm_Center, Palm_Trunk, Palm_Leaf | bbox [-3.3005, -3.5259, -0.0] .. [3.5689, 3.4157, 14.5672] | vertex colour {'lo_z': -0.0, 'hi_z': 14.567, 'R_at_base': 0.0, 'R_at_tip': 1.0, 'z0': -0.0, 'z1': 14.567, 'domain': 'CORNER', 'dtype': 'BYTE_COLOR', 'name': 'VertexColors'}
+[v040] PALMS DONE OK
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit

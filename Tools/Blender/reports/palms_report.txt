@@ -1,0 +1,3 @@
+asset                original    lod0    lod1    lod2     r1     r2  fbx  [verify]
+V040_Palm_1_1            7456    7456    3352    1489  45.0%  20.0%  Assets/ViceCity/V040/Models/V040_Palm_1_1.fbx  [OK]
+    materials: Palm_Center, Palm_Trunk, Palm_Leaf | bbox [-3.3005, -3.5259, -0.0] .. [3.5689, 3.4157, 14.5672] | vertex colour {'lo_z': -0.0, 'hi_z': 14.567, 'R_at_base': 0.0, 'R_at_tip': 1.0, 'z0': -0.0, 'z1': 14.567, 'domain': 'CORNER', 'dtype': 'BYTE_COLOR', 'name': 'VertexColors'}

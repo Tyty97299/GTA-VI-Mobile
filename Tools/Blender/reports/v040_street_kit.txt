@@ -1,0 +1,17 @@
+AO _OcclusionMap assigned on 0 packed-mask materials: 
+V040_Hotel_Deco_A prefab OK lodGroup=True | Stucco->V035_Stucco_Cream, Trim->MI_Trim_White, DarkGlass->V035_GlassDarkReflective, Metal->MI_MetalDark, Concrete->V035_CurbConcrete
+V040_Hotel_Deco_B prefab OK lodGroup=True | Stucco->V035_Stucco_Coral, Trim->MI_Trim_White, DarkGlass->V035_GlassDarkReflective, Metal->MI_MetalDark, Concrete->V035_CurbConcrete
+V040_Hotel_Deco_C prefab OK lodGroup=True | Stucco->V035_Stucco_Pink, Trim->MI_Trim_White, DarkGlass->V035_GlassDarkReflective, Metal->MI_MetalDark
+V040_Palm_1_1 prefab OK lodGroup=True | Palm_Center->V040_Palm_Center, Palm_Trunk->V040_Palm_Trunk, Palm_Leaf->V040_Palm_Leaf
+V040_Road_Straight prefab OK lodGroup=False | Asphalt->V035_Asphalt, Trim->MI_RoadPaintWhite
+V040_Road_Crosswalk prefab OK lodGroup=False | Asphalt->V035_Asphalt, Trim->MI_RoadPaintWhite
+V040_Boardwalk_Plank prefab OK lodGroup=False | WoodDeck->MI_DeckWood
+V040_Curb_Sidewalk prefab OK lodGroup=False | Concrete->V035_CurbConcrete
+V040_Causeway_Span prefab OK lodGroup=True | Asphalt->V035_Asphalt, Concrete->V035_CurbConcrete, Metal->MI_MetalDark, Trim->MI_RoadPaintWhite
+V040_Causeway_Ramp prefab OK lodGroup=True | Asphalt->V035_Asphalt, Concrete->V035_CurbConcrete, Metal->MI_MetalDark, Trim->MI_RoadPaintWhite
+V040_SportCar_3 prefab OK lodGroup=True | Wheel->V034_Car3_Wheel, Car_Body->V034_Car3_Body, Plastic->V034_Car3_Plastic, Front_Window->V034_Car3_FrontWindow, Under_Car->V034_Car3_UnderCar, Projector->V034_Car3_Projector, Windows->V034_Car3_Windows, Mud->V034_Car3_Mud, Rear_Light->V034_Car3_Rear_Light, Front_Light->V034_Car3_HeadLight, Steel->V034_Car3_Steel
+V040_R1 prefab OK lodGroup=True | R1_Wheel->V034_R1_Wheel_red, R1_Body->V034_R1_Body_red, R1_Glass->V034_R1_Glass, R1_Steering->V034_R1_Steering, R1_HeadLight->V034_R1_HeadLight, R1_RearLight->V034_R1_RearLight
+hotels placed=21 frontX=-13,05 z 300..460,0
+legacy 'Palm Trees' not found (nothing to hide)
+active renderers still using M_PalmLeaf: 0 roots: 
+V040 World renderers=42

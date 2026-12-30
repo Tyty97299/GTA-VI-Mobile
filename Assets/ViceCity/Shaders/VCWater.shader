@@ -18,6 +18,8 @@ Shader "ViceCity/Water"
         _FresnelStrength ("Fresnel Strength", Range(0, 1)) = 0.92
         _Smoothness ("Smoothness", Range(0, 1)) = 0.92
         _Specular ("Specular", Range(0, 1)) = 1.0
+        _HazeColor ("Horizon Haze Color", Color) = (0.62, 0.72, 0.85, 1)
+        _HazeDistance ("Horizon Haze Density", Range(0, 0.004)) = 0.0007
     }
     SubShader
     {
@@ -55,6 +57,8 @@ Shader "ViceCity/Water"
                 half _FresnelStrength;
                 half _Smoothness;
                 half _Specular;
+                half4 _HazeColor;
+                half _HazeDistance;
             CBUFFER_END
 
             TEXTURE2D(_NormalA); SAMPLER(sampler_NormalA);
@@ -157,6 +161,9 @@ Shader "ViceCity/Water"
 
                 half3 col = surface + pbr.rgb;
                 half alpha = saturate(waterDepth / _ShoreFade) * saturate(0.35h + fresnel + foam + depth01);
+                // v0.4.0: far water fades into the sky's own horizon haze so sea and sky meet without a seam.
+                half hazeF = 1.0h - exp(-surfaceEye * _HazeDistance);
+                col = lerp(col, _HazeColor.rgb, saturate(hazeF));
                 col = MixFog(col, inputData.fogCoord);
                 return half4(col, alpha);
             }

@@ -75,6 +75,10 @@ public class FleeingDriver : MonoBehaviour
     public float runSpeed = 5.4f;
     public float lifetime = 6f;
 
+    private const float LegLength = 0.94f;
+    private const float SwingDeg = 38f;
+    private static readonly float StridePerCycle = 4f * LegLength * Mathf.Sin(SwingDeg * Mathf.Deg2Rad);
+
     private Transform torso, armL, armR, legL, legR;
     private Vector3 baseTorsoPos;
     private Vector3 dir;
@@ -139,9 +143,10 @@ public class FleeingDriver : MonoBehaviour
 
         transform.position += dir * (runSpeed * dt);
 
-        // Simple run cycle, same style as the player limbs.
-        phase += dt * 13f;
-        float swing = Mathf.Sin(phase) * 38f;
+        // Simple run cycle, same style as the player limbs. v0.3.6: the cadence follows runSpeed and
+        // the leg stride so the feet do not slide.
+        phase += dt * (Mathf.PI * 2f * runSpeed) / StridePerCycle;
+        float swing = Mathf.Sin(phase) * SwingDeg;
         if (legL != null) legL.localRotation = Quaternion.Euler(swing, 0f, 0f);
         if (legR != null) legR.localRotation = Quaternion.Euler(-swing, 0f, 0f);
         if (armL != null) armL.localRotation = Quaternion.Euler(-swing * 0.85f, 0f, 0f);

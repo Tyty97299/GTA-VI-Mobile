@@ -171,11 +171,20 @@ public class WorldMarkers : MonoBehaviour
         if (shader == null) shader = Shader.Find("Standard");
         var m = new Material(shader);
         m.name = "Marker_" + kind;
-        Color dark = color * 0.35f;
+        // v0.4.0: matte dark pad. The old glossy mid-purple pad caught the street lamp, the sky reflection and bloom
+        // and read as a flat pale-lilac disc on the wet road in night shots.
+        Color dark = color * 0.10f;
         dark.a = 1f;
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", dark);
         if (m.HasProperty("_Color")) m.SetColor("_Color", dark);
-        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", color * 0.85f);
+        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", color * 0.06f);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.05f);
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.05f);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+        if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 0f);
+        if (m.HasProperty("_EnvironmentReflections")) m.SetFloat("_EnvironmentReflections", 0f);
+        m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
         m.EnableKeyword("_EMISSION");
         return m;
     }
@@ -220,7 +229,8 @@ public class WorldMarkers : MonoBehaviour
                     ? car != null && GameUtil.FlatDistSq(carPos, m.pos) < m.radius * m.radius
                     : !player.InCar && GameUtil.FlatDistSq(playerPos, m.pos) < m.radius * m.radius;
                 float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 3f + i);
-                float strength = cooling ? 0.12f : (inZone ? 1.6f : 0.8f * pulse);
+                // v0.4.0: was 1.6 / 0.8 (a bright disc under the new ACES bloom); keep the pad a subtle glow.
+                float strength = cooling ? 0.0f : (inZone ? 0.34f : 0.05f * pulse);
                 Color c = m.color * strength;
                 c.a = 1f;
                 if (m.material.HasProperty("_EmissionColor")) m.material.SetColor("_EmissionColor", c);

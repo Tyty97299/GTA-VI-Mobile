@@ -1,0 +1,35 @@
+V040 Blender asset table (Unity editor, triangle counts from the imported meshes)
+Generated 2026-12-30 15:55:21 UTC, FBX folder Assets/ViceCity/V040/Models
+
+Asset name           | Original tris | LOD0 tris | LOD1 tris | LOD2 tris | Material slots                                                                                             | Exported FBX path                                   
+---------------------+---------------+-----------+-----------+-----------+------------------------------------------------------------------------------------------------------------+-----------------------------------------------------
+V040_Boardwalk_Plank |          3740 |      3740 |         - |         - | WoodDeck                                                                                                   | Assets/ViceCity/V040/Models/V040_Boardwalk_Plank.fbx
+V040_Causeway_Ramp   |          3606 |      3604 |      1040 |         - | Asphalt, Concrete, Metal, Trim                                                                             | Assets/ViceCity/V040/Models/V040_Causeway_Ramp.fbx  
+V040_Causeway_Span   |          3236 |      3234 |       944 |         - | Asphalt, Concrete, Metal, Trim                                                                             | Assets/ViceCity/V040/Models/V040_Causeway_Span.fbx  
+V040_Curb_Sidewalk   |           168 |       168 |         - |         - | Concrete                                                                                                   | Assets/ViceCity/V040/Models/V040_Curb_Sidewalk.fbx  
+V040_Hotel_Deco_A    |         11868 |     11868 |      3384 |         - | Stucco, Trim, DarkGlass, Metal, Concrete                                                                   | Assets/ViceCity/V040/Models/V040_Hotel_Deco_A.fbx   
+V040_Hotel_Deco_B    |         23580 |     23580 |      6716 |         - | Stucco, Trim, DarkGlass, Metal, Concrete                                                                   | Assets/ViceCity/V040/Models/V040_Hotel_Deco_B.fbx   
+V040_Hotel_Deco_C    |          7324 |      7324 |      2092 |         - | Stucco, Trim, DarkGlass, Metal                                                                             | Assets/ViceCity/V040/Models/V040_Hotel_Deco_C.fbx   
+V040_Palm_1_1        |          7456 |      7456 |      3352 |      1489 | Palm_Center, Palm_Trunk, Palm_Leaf                                                                         | Assets/ViceCity/V040/Models/V040_Palm_1_1.fbx       
+V040_R1              |         16402 |     16402 |      7379 |      3274 | R1_Body, R1_Glass, R1_Steering, R1_HeadLight, R1_RearLight, R1_Wheel                                       | Assets/ViceCity/V040/Models/V040_R1.fbx             
+V040_Road_Crosswalk  |           408 |       408 |         - |         - | Asphalt, Trim                                                                                              | Assets/ViceCity/V040/Models/V040_Road_Crosswalk.fbx 
+V040_Road_Straight   |           156 |       156 |         - |         - | Asphalt, Trim                                                                                              | Assets/ViceCity/V040/Models/V040_Road_Straight.fbx  
+V040_SportCar_3      |         31501 |     31489 |     14164 |      6295 | Car_Body, Plastic, Front_Window, Under_Car, Projector, Windows, Mud, Rear_Light, Front_Light, Steel, Wheel | Assets/ViceCity/V040/Models/V040_SportCar_3.fbx     
+
+Import checks
+CHECK V040_Boardwalk_Plank: ok | readableMeshes=0/1 | shader=Universal Render Pipeline/Lit | LODGroup=none | instancing=1/1
+CHECK V040_Causeway_Ramp: ok | readableMeshes=0/2 | shader=Universal Render Pipeline/Lit | LODGroup=2 [0.4:1r/3604t 0.06:1r/1040t] fade=None crossFade=False | instancing=4/4
+CHECK V040_Causeway_Span: ok | readableMeshes=0/2 | shader=Universal Render Pipeline/Lit | LODGroup=2 [0.4:1r/3234t 0.06:1r/944t] fade=None crossFade=False | instancing=4/4
+CHECK V040_Curb_Sidewalk: ok | readableMeshes=0/1 | shader=Universal Render Pipeline/Lit | LODGroup=none | instancing=1/1
+CHECK V040_Hotel_Deco_A: ok | readableMeshes=0/2 | shader=Universal Render Pipeline/Lit | LODGroup=2 [0.4:1r/11868t 0.06:1r/3384t] fade=None crossFade=False | instancing=5/5
+CHECK V040_Hotel_Deco_B: ok | readableMeshes=0/2 | shader=Universal Render Pipeline/Lit | LODGroup=2 [0.4:1r/23580t 0.06:1r/6716t] fade=None crossFade=False | instancing=5/5
+CHECK V040_Hotel_Deco_C: ok | readableMeshes=0/2 | shader=Universal Render Pipeline/Lit | LODGroup=2 [0.4:1r/7324t 0.06:1r/2092t] fade=None crossFade=False | instancing=4/4
+CHECK V040_Palm_1_1: ok | readableMeshes=0/3 | shader=Universal Render Pipeline/Lit | LODGroup=3 [0.5:1r/7456t 0.18:1r/3352t 0.05:1r/1489t] fade=None crossFade=False | instancing=3/3
+CHECK V040_R1: ok | readableMeshes=0/15 | shader=Universal Render Pipeline/Lit | LODGroup=3 [0.55:5r/16402t 0.2:5r/7379t 0.05:5r/3274t] fade=None crossFade=False | instancing=6/6 | paint slot is not 'Car_Body' (CarController.SetPaint looks for Car_Body; R1 uses R1_Body); wheels=4 tailSlot=ok paint=manual
+CHECK V040_Road_Crosswalk: ok | readableMeshes=0/1 | shader=Universal Render Pipeline/Lit | LODGroup=none | instancing=2/2
+CHECK V040_Road_Straight: ok | readableMeshes=0/1 | shader=Universal Render Pipeline/Lit | LODGroup=none | instancing=2/2
+CHECK V040_SportCar_3: ok | readableMeshes=0/15 | shader=Universal Render Pipeline/Lit | LODGroup=3 [0.55:5r/31489t 0.2:5r/14164t 0.05:5r/6295t] fade=None crossFade=False | instancing=11/11 | wheels=4 tailSlot=ok paint=Car_Body
+
+Reimported this run: 0 | Problems: 0 | Models: 12
+Note: the embedded V040 materials are plain URP/Lit materials without textures (one per slot,
+GPU instancing on). Assign existing V035 materials or textures to the slots to finish the look.

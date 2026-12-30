@@ -212,6 +212,8 @@ public class Pedestrian : MonoBehaviour
     public int Reactions { get; private set; }
     public Vector3 WatchPos { get; private set; }
 
+    private const float LegLength = 0.84f;
+
     private PedestrianSpawner spawner;
     private SidewalkGraph graph;
     private PedVisual visual;
@@ -912,13 +914,18 @@ public class Pedestrian : MonoBehaviour
     {
         float runBlend = Mathf.Clamp01(Speed / 4.6f);
         float moveBlend = Mathf.Clamp01(Speed / 1.1f);
-        animPhase += dt * (5.4f + 6.5f * runBlend) * Mathf.Max(moveBlend, 0.001f);
-        float swing = Mathf.Sin(animPhase) * Mathf.Lerp(22f, 46f, runBlend) * moveBlend;
+        // v0.3.6: stride-matched cadence. One leg cycle covers 4 * leg * sin(swing) metres, so the
+        // step rate follows the real speed and the feet do not slide on the pavement.
+        float swingAngle = Mathf.Lerp(22f, 46f, runBlend) * moveBlend;
+        float stride = 4f * LegLength * Mathf.Sin(swingAngle * Mathf.Deg2Rad);
+        animPhase += dt * (stride > 0.05f ? (Mathf.PI * 2f * Speed) / stride : 0f);
+        float swing = Mathf.Sin(animPhase) * swingAngle;
 
         float targetCower = State == PedState.Cower ? 1f : 0f;
         cowerBlend = Mathf.MoveTowards(cowerBlend, targetCower, dt * 5f);
-        float targetLie = (State == PedState.Down || State == PedState.GetUp) ? 1f : 0f;
-        lieBlend = Mathf.MoveTowards(lieBlend, targetLie, dt * (State == PedState.GetUp ? 3f : 7f));
+        // Lying flat while down, then standing back up over the GetUp state time (0.9 s).
+        float targetLie = State == PedState.Down ? 1f : 0f;
+        lieBlend = Mathf.MoveTowards(lieBlend, targetLie, dt * (State == PedState.GetUp ? 1.15f : 6f));
 
         int mode = (int)State;
         poseMode = mode;
@@ -969,8 +976,10 @@ public class Pedestrian : MonoBehaviour
 
         if (visual.root != null)
         {
+            // v0.3.6: 84 deg lays the body down; the lift is half the lying body depth so it rests on
+            // the ground (the old 0.22 m lift left downed peds floating, no lift sank them 5 cm).
             visual.root.localRotation = Quaternion.Euler(lieBlend * 84f, 0f, 0f);
-            visual.root.localPosition = new Vector3(0f, lieBlend * 0.22f, 0f);
+            visual.root.localPosition = new Vector3(0f, lieBlend * 0.075f, 0f);
         }
     }
 }

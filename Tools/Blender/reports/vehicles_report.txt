@@ -1,0 +1,5 @@
+asset                original    lod0    lod1    lod2 ratio1 ratio2  materials  fbx / verify
+V040_SportCar_3         31501   31489   14164    6295  45.0%  20.0%  Assets/ViceCity/V040/Models/V040_SportCar_3.fbx  [OK]
+    note: 29089 shell + 4 x 603 wheel from Wheel.fbx | materials: Car_Body, Plastic, Front_Window, Under_Car, Projector, Windows, Mud, Rear_Light, Front_Light, Steel, Wheel | bbox [-1.0719, -2.3259, -0.0] .. [1.0719, 2.3253, 1.6502]
+V040_R1                 16402   16402    7379    3274  45.0%  20.0%  Assets/ViceCity/V040/Models/V040_R1.fbx  [OK]
+    note: source LOD0 set; source LOD1=2964 LOD2=1092 replaced | materials: R1_Body, R1_Glass, R1_Steering, R1_HeadLight, R1_RearLight, R1_Wheel | bbox [-1.1346, -2.2822, -0.0022] .. [1.1373, 2.2441, 1.0171]
