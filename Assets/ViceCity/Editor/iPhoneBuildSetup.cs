@@ -364,7 +364,7 @@ public static class iPhoneBuildSetup
             SetRelativeValue(level, "antiAliasing", 0f);         // MSAA is set on the URP asset (2x)
             SetRelativeValue(level, "shadows", 2f);              // main-light shadows stay on
             SetRelativeValue(level, "shadowResolution", 2f);     // High
-            SetRelativeValue(level, "shadowDistance", 80f);      // v0.3.3: 80 m shadow range (2 cascades on the URP asset)
+            SetRelativeValue(level, "shadowDistance", 110f);     // v0.4.0: 110 m shadow range (3 cascades on the URP asset)
             SetRelativeValue(level, "pixelLightCount", 2f);
             SetRelativeValue(level, "anisotropicTextures", 1f);  // per-texture
             SetRelativeValue(level, "realtimeReflectionProbes", 1f); // v0.3.3: boulevard reflection probes
@@ -401,9 +401,9 @@ public static class iPhoneBuildSetup
         SetNumber(rp, "m_MSAA", 2);
         SetNumber(rp, "m_RenderScale", 1.0f);
 
-        // 80 m shadow range, 2 cascades, 2048 px main-light shadow map, soft shadows, no extra shadow paths.
-        SetNumber(rp, "m_ShadowDistance", 80f);
-        SetNumber(rp, "m_ShadowCascadeCount", 2);
+        // v0.4.0: 110 m shadow range, 3 cascades (splits 0.14 / 0.42 stay as in the asset), 2048 px main-light shadow map, soft shadows, no extra shadow paths.
+        SetNumber(rp, "m_ShadowDistance", 110f);
+        SetNumber(rp, "m_ShadowCascadeCount", 3);
         SetNumber(rp, "m_MainLightShadowmapResolution", 2048);
         SetBool(rp, "m_AdditionalLightShadowsSupported", false);
         SetBool(rp, "m_SoftShadowsSupported", true);
