@@ -1,20 +1,39 @@
 # GTA VI Mobile v0.4.0 (build 9) — release notes
 
-Short notes (published on the GitHub release):
+Short notes (published on the GitHub release `v0.4.0`):
 
-- **Palm wind**: palm fronds now sway in the sea breeze (fixed and proven with frame strips).
-- **Sky and lighting**: a real sky with cloud structure, an HDR sun disc with tight glow, horizon haze that ties sea to sky, smooth time crossfade, matched sun colour and direction, skybox ambient light, tuned shadows (110 m, 3 cascades), restrained bloom, and warm lamp pools on the wet road at night.
-- **Street kit**: Ocean Drive detail pass — kerbs and gutters, road decals, lamp glow, cafe strip, boardwalk, storefronts with awnings, rooftop parapets, neon blades with halos, hero hotel facades, matte dark marker pads, contact shadows under vehicles.
-- **Causeway traffic**: AI traffic drives the causeway deck and the downtown overlook, with route points along the ramp, bend and straight.
-- **Spatial audio**: AudioDirector with 3D sources for surf, traffic, cars, sirens and neon buzz.
+- **Palm wind**: palm fronds sway in the sea breeze.
+- **Sky and lighting**: real sky with cloud structure, a small crisp HDR sun disc with glow only near the sun, horizon haze that ties the sea to the sky, smooth time crossfade, sun colour and direction matched to every sky phase, skybox ambient light, tuned shadows (110 m, 3 cascades), restrained bloom, and warm lamp pools on the wet road at night.
+- **Street kit**: Ocean Drive detail pass — kerbs, road decals, lamp glow, cafe strip, boardwalk, storefronts with awnings, rooftop parapets, neon blades with halos, hotel facades, matte marker pads, contact shadows under cars.
+- **Causeway traffic**: AI traffic on the causeway deck and the downtown overlook.
+- **Spatial audio**: 3D sources for surf, traffic, cars, sirens and neon.
 - **Loading screen**: synthwave loading screen with logo, progress bar and tip line.
 
-## Technical
+## Release
 
-- Version 0.4.0, iOS build number 9, Unity 6000.7.1f1, URP Mobile.
-- Sky proof: `Screenshots_v040/sky_times/sky_{0800,1200,1830,2030,2300}.png` (fixed camera at (2.5, 2.4, 312), look (70, 22, 338), FOV 58).
-- Lighting proof: `Screenshots_v040/01_day_boulevard.png` … `07_loading_screen.png`, plus `02_car_closeup_golden.png`.
-- Play Mode recordings: `Screenshots_v040/recordings/c1_walk_boulevard.mp4` … `c8_loading_screen.mp4`.
-- QA review: `Screenshots_v040/QA-REVIEW.md` (copy in `docs/QA-REVIEW-v0.4.0.md`).
-- Xcode project: export `xcode-project-2026-12-30-0-4-0` → `GTAVIMobile_xcodeproj_v0.4.0.zip`.
-- Workflow run and IPA details are appended after the cloud build.
+- Release: https://github.com/Tyty97299/GTA-VI-Mobile/releases/tag/v0.4.0 (published by the workflow, marked latest).
+- Asset: `GTAVIMobile_v0.4.0.ipa`, **202,426,388 bytes** (about 193 MB), unsigned, bundle id `com.tyty97299.gtavimobile`, version 0.4.0, build 9.
+  https://github.com/Tyty97299/GTA-VI-Mobile/releases/download/v0.4.0/GTAVIMobile_v0.4.0.ipa
+- Workflow run `52831375773` (`build-ipa.yml`, `workflow_dispatch` on `main`, commit `e946b39`): **success** (queued 20:14:26 UTC; build job 20:14–20:42 UTC; release job ran next and published v0.4.0). All steps green: version check (0.4.0, build 9), download of `xcode-project-2026-12-30-0-4-0`, level0 patch, Info.plist version, Xcode 26, xcodebuild, IPA pack, artifact upload, release publish.
+- No CI failure occurred, so `docs/CI-FAILURES.md` has no new entry for v0.4.0.
+
+## Commits
+
+- `7d56c88` release: v0.4.0 – palm wind, sky and lighting, street kit, causeway traffic, audio, loading screen (222 files).
+- `543b04e` build: keep the v0.4.0 shadow range (110 m, 3 cascades) in the iPhone export settings.
+- `e946b39` build: v0.4.0 iPhone export writes Mobile quality shadow distance 110 m (this is the commit the workflow built).
+
+## Xcode project export (PC-Tylian)
+
+- Exported in the running Editor with `iPhoneBuildSetup.BuildXcodeProject()` (eval script `AgentScripts/RunExport.cs`): result **Succeeded**, 0 errors, 5 warnings, 1566.1 MB, 146 s. `Builds/iOS/Info.plist`: `CFBundleShortVersionString` 0.4.0, `CFBundleVersion` 9.
+- Uploaded by `AgentScripts/up_xcode_v040.py` as release `xcode-project-2026-12-30-0-4-0` → `GTAVIMobile_xcodeproj_v0.4.0.zip`, 471,329,187 bytes.
+- Lessons from the export (both fixed before the good export):
+  1. The first export attempt failed with "Error building Player because scripts are compiling" because it ran while the Editor was still compiling the edited `iPhoneBuildSetup.cs`. Wait for `recompile_status` to finish before the export.
+  2. `iPhoneBuildSetup.TuneMobileRenderPipeline` and the Mobile quality level reset `Mobile_RPAsset` to 80 m shadow distance and 2 cascades at export time, which would have shipped the old shadows. They now write the tuned 110 m / 3 cascades. The good export log shows `shadowDistance=110` and the URP asset stayed at 110 m / 3 cascades.
+
+## Proof files (outside the repo, in `Screenshots_v040/`)
+
+- Sky at 5 fixed times: `sky_times/sky_0800.png`, `sky_1200.png`, `sky_1830.png`, `sky_2030.png`, `sky_2300.png`.
+- Lighting stills: `01_day_boulevard.png` … `07_loading_screen.png`, `02_car_closeup_golden.png`.
+- Play Mode recordings: `recordings/c1_walk_boulevard.mp4` … `c8_loading_screen.mp4`.
+- QA review: `QA-REVIEW.md` (copy in `docs/QA-REVIEW-v0.4.0.md`).
