@@ -89,7 +89,8 @@ Measured in Play Mode (Editor): boot reveal **1.99 s**, game loads **1.79 s** (c
   - PLAY with a save goes through the loading screen: world frozen during load (`over=1, ts=0`), then `state=Playing over=0 ts=1 paused=False`.
   - NEW GAME without a save goes through the same path (`1.80 s`).
   - HUD icons: pause = true, phone = true, no text labels left. Start menu: NewGame present, Round_Sound present with `GlassSpeakerIcon`, Store / SocialClub gone.
-  - Screenshots: `Screenshots_v035/loading/01_boot_loading.png`, `02_start_menu.png`, `03_game_loading.png`, `04_in_game_hud.png`, `05_start_menu_clean.png`.
+  - Screenshots: `Screenshots_v035/loading/01_boot_loading.png`, `02_start_menu.png`, `03_game_loading.png`, `04_in_game_hud.png`, `05_start_menu_clean.png`, `06_settings.png`, `07_about.png`, `08_map.png`, `09_pause.png`, `10_phone.png`.
+  - Pause opens (`Paused, ts=0`), resumes, phone opens (`over=1`) and closes back to `Playing, over=0, ts=1, paused=False` (`AgentScripts/v035_menus_out.txt`).
 - **Regression** (`AgentScripts/V035Ship.cs`, `AgentScripts/v035_ship_out.txt`), all pass after the UI work:
   - Rig: `Right_Hand`, `ArmR` under the right hand, 4 gun models, `ThirdPerson.controller`.
   - EXIT works at 100 %, 130 % and mirrored layout; player lands at y 0.22.
@@ -98,7 +99,7 @@ Measured in Play Mode (Editor): boot reveal **1.99 s**, game loads **1.79 s** (c
   - Doors: Armory and Market open, walk in and out, close again.
   - CC0 textures wired: road `worn_asphalt_BC`, mask `worn_asphalt_G`, paving `concrete_pavement_BC`, sand `coast_sand_01_BC`.
   - Detail object: 10 objects, 46 submeshes, 68,070 tris, 129,918 verts, 0 colliders, static flags on.
-- **Look screenshots:** 15 edited shots in `Screenshots_v035/after/` (day, dusk, night on foot, hotel row, curbs/gutters/decals, boardwalk, sand drift, cafe strip, awnings, recessed storefront interiors, neon halos, lamps, hero facades, drive), with the v0.3.4 shots in `Screenshots_v035/before/`.
+- **Look screenshots:** 15 shots in `Screenshots_v035/after/` re-rendered with the clean HUD (day, dusk, night on foot, hotel row, curbs/gutters/decals, crosswalk/puddles, cafe and storefronts, storefront close-up, neon at dusk, cafe lamp glow at night, hero facade day and dusk, boardwalk, beach dusk, rooftops, drive at dusk), with the v0.3.4 shots in `Screenshots_v035/before/`.
 
 ## 6. Performance (Editor Play Mode, 952 × 437 Game view)
 
@@ -121,4 +122,9 @@ Measured in Play Mode (Editor): boot reveal **1.99 s**, game loads **1.79 s** (c
 
 ## 8. IPA build
 
-_Filled in below after the GitHub Actions run._
+- Xcode project exported on PC with `iPhoneBuildSetup.BuildXcodeProject` (`V034Export.Run`): result **Succeeded**, 0 errors, 14 warnings, 1543.5 MB, 371 s, version 0.3.5 (8).
+- Uploaded as release `xcode-project-2026-12-30-0-3-5` → `GTAVIMobile_xcodeproj_v0.3.5.zip`, 464,116,388 bytes, https://github.com/Tyty97299/GTA-VI-Mobile/releases/download/xcode-project-2026-12-30-0-3-5/GTAVIMobile_xcodeproj_v0.3.5.zip
+- Workflow run `52775744859` (`build-ipa.yml`, `workflow_dispatch` on `main`, commit `d8b108e`): **success** (queued 15:00 UTC, build job 15:05:26–15:29:37 UTC, release job 15:29:44–15:30:09 UTC). Version check 0.3.5 build 8, Xcode project download, level0 patch, Info.plist version, Xcode 26, `xcodebuild`, IPA pack, artifact upload and `Publish v0.3.5` all passed.
+- Asset: **`GTAVIMobile_v0.3.5.ipa`**, 196,699,805 bytes, https://github.com/Tyty97299/GTA-VI-Mobile/releases/download/v0.3.5/GTAVIMobile_v0.3.5.ipa (unsigned; install with LiveContainer or another sideload tool that signs with your Apple ID).
+- The IPA is ~33 MB larger than v0.3.4 (163 MB) because of the new CC0 maps, decal and interior textures, and the 10 new detail meshes.
+- **Not verified:** the app running on a physical iPhone. The IPA is built and attached, but no device run or device profile was done in this pass.

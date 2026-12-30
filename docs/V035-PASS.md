@@ -83,7 +83,13 @@ All are CC0 (public domain, commercial use allowed). No new car, palm or charact
 - `AgentScripts/V035IOSCheck.cs`: 1K 63 normals 4x4 + 272 other 6x6, 0 non-matching; SportCar 8 other 6x6 2048; Character 3 normals 4x4 2048 + 6 other 6x6 2048.
 - Profile (Editor, 952×437, `v035_ship_out.txt`): foot boulevard day 25.3 ms / 2,111 draw / 1,067,768 tris; hotel row 25.9 ms / 1,997 / 1,047,380; boardwalk 27.4 ms / 2,249 / 1,073,879; boulevard night 31.0 ms / 2,842 / 1,169,366; drive dusk 26.9 ms / 1,996 / 770,180.
 
-## 7. Open work after v0.3.5
+## 7. IPA
+
+- Xcode export: `V034Export.Run` → `iPhoneBuildSetup.BuildXcodeProject`, result Succeeded, 0 errors, 1543.5 MB, 371 s, version 0.3.5 (8).
+- Zipped and uploaded by `AgentScripts/up_xcode_v035.py` as release `xcode-project-2026-12-30-0-3-5` → `GTAVIMobile_xcodeproj_v0.3.5.zip` (464,116,388 bytes).
+- Dispatched `build-ipa.yml` (`AgentScripts/gh_dispatch.py`) → run `52775744859`: success. The release job attached `GTAVIMobile_v0.3.5.ipa` (196,699,805 bytes) to release `v0.3.5`.
+
+## 8. Open work after v0.3.5
 
 1. Draw-call reduction for mobile Metal: baseline is ~2,000–2,300 draw calls in the Editor scene and this pass adds ~300–450. Merge V035 prop materials, cut shadow casters on bollards / small cafe props, and re-measure on the device.
 2. Device measurement on iPhone 15 Pro (Xcode Instruments, Metal HUD) for frame time at 60 FPS modes.
