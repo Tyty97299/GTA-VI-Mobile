@@ -414,7 +414,7 @@ public static class iPhoneBuildSetup
         rp.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(assets[0]);
         AssetDatabase.SaveAssets();
-        Debug.Log(LogPrefix + "URP asset " + MobileUrpAssetPath + " tuned: HDR on (32 bit), MSAA 2x, render scale 1.0, shadow distance 80, 2 cascades, 2048 px shadow map, soft shadows on, depth texture on, extra-light shadows off, light cookies off.");
+        Debug.Log(LogPrefix + "URP asset " + MobileUrpAssetPath + " tuned: HDR on (32 bit), MSAA 2x, render scale 1.0, shadow distance 110, 3 cascades, 2048 px shadow map, soft shadows on, depth texture on, extra-light shadows off, light cookies off.");
     }
 
     // ------------------------------------------------------------------ serialized property helpers
