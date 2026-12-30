@@ -405,7 +405,11 @@ public static class GameBootstrap
     private static void Init()
     {
         var player = UnityEngine.Object.FindAnyObjectByType<PlayerController>();
-        if (player == null) return;
+        if (player == null)
+        {
+            if (LoadingScreen.Instance != null) LoadingScreen.Instance.HideImmediate();
+            return;
+        }
 
         GameSettings.EnsureLoaded();
         OverlayCountReset();
@@ -423,6 +427,8 @@ public static class GameBootstrap
         if (UnityEngine.Object.FindAnyObjectByType<PerfOverlay>() == null) new GameObject("Perf Overlay").AddComponent<PerfOverlay>();
 
         GameFlow.BeginAtMenu();
+        // v0.3.5: reveal the start menu through the branded boot loading screen.
+        if (LoadingScreen.Instance != null) LoadingScreen.Instance.BeginBootReveal();
     }
 
     private static void OverlayCountReset() { while (GameFlow.OverlayCount > 0) GameFlow.PopOverlay(); }

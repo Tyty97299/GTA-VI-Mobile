@@ -255,7 +255,6 @@ public class MobileTouchControls : MonoBehaviour
     private TouchButton reloadButton;
     private TouchButton switchButton;
     private TouchButton hornButton;
-    private Text editorHint;
 
     // Slot positions kept so the ENTER button can move between the car layout and the on-foot layout.
     private Vector2 mainSlotPos;
@@ -419,7 +418,6 @@ public class MobileTouchControls : MonoBehaviour
         SetDrivingState(car != null && car.Driven);
         ApplyInputs();
         UpdateVisuals();
-        if (editorHint != null) editorHint.gameObject.SetActive(Application.isEditor && !Application.isMobilePlatform);
     }
 
     private void Deactivate()
@@ -1024,9 +1022,7 @@ public class MobileTouchControls : MonoBehaviour
         SetButtonVisible(switchButton, false);
         SetButtonVisible(hornButton, false);
 
-        editorHint = CreateLabel(safeArea, "EditorHint", "TOUCH CONTROLS TEST  -  F2 TOGGLES  -  MOUSE EMULATES FINGER  -  ON FOOT: RMB AIM  F FIRE  R RELOAD  Q SWITCH", 20, new Color(1f, 1f, 1f, 0.62f),
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(1500f, 30f));
-        editorHint.alignment = TextAnchor.LowerCenter;
+        // v0.3.5: the old "TOUCH CONTROLS TEST - F2 TOGGLES ..." debug line is removed from the HUD.
     }
 
     private TouchButton CreateButton(string name, Vector2 anchor, Vector2 anchoredPos, float diameter, string text, Color accent, int fontSize)

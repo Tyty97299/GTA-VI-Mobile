@@ -35,6 +35,7 @@ public class MenuSystem : MonoBehaviour
         public RectTransform root;
         public Image fill;
         public Image stroke;
+        public Image icon;
         public Text label;
         public Color accent;
         public Color baseFill;
@@ -76,7 +77,7 @@ public class MenuSystem : MonoBehaviour
     private readonly System.Collections.Generic.List<UiButton> phoneButtons = new System.Collections.Generic.List<UiButton>();
     private readonly System.Collections.Generic.List<UiButton> settingsButtons = new System.Collections.Generic.List<UiButton>();
     private readonly System.Collections.Generic.List<SettingRow> settingRows = new System.Collections.Generic.List<SettingRow>();
-    private UiButton newGameButton, continueButton;
+    private UiButton newGameButton, continueButton, sfxButton;
     private Text startSaveText;
     private Text pauseSavedText;
     private RectTransform[] phoneMissionRows;
@@ -448,6 +449,14 @@ public class MenuSystem : MonoBehaviour
         continueButton.label.text = hasSave
             ? "<size=44>PLAY</size>\n<size=19>CONTINUE STORY  |  ONLINE</size>"
             : "<size=44>PLAY</size>\n<size=19>START STORY  |  ONLINE</size>";
+        if (sfxButton != null && sfxButton.icon != null)
+        {
+            bool sfxOn = GameSettings.SfxVolume > 0.01f;
+            Sprite s = sfxOn ? GlassUI.SpeakerIcon : GlassUI.MuteIcon;
+            if (sfxButton.icon.sprite != s) sfxButton.icon.sprite = s;
+            Color ic = sfxOn ? new Color(0.86f, 0.94f, 1f, 0.96f) : new Color(1f, 0.50f, 0.44f, 0.96f);
+            if (sfxButton.icon.color != ic) sfxButton.icon.color = ic;
+        }
         if (hasSave) startSaveText.text = "SAVE:   " + SaveSystem.PeekSummary();
         else startSaveText.text = "NO SAVE YET  ·  PROGRESS SAVES AT THE SAFEHOUSE, MISSIONS AND PAUSE";
 
@@ -640,13 +649,26 @@ public class MenuSystem : MonoBehaviour
 
     private void StartNewGame()
     {
+        if (LoadingScreen.Instance != null && LoadingScreen.Instance.Busy) return;
+        if (LoadingScreen.Instance != null)
+        {
+            // v0.3.5: branded loading screen between the menu and the world.
+            LoadingScreen.Instance.LoadIntoGame(GameFlow.StartNewGame);
+            return;
+        }
         GameFlow.StartNewGame();
         ShowView(View.None);
     }
 
     private void ContinueGame()
     {
+        if (LoadingScreen.Instance != null && LoadingScreen.Instance.Busy) return;
         if (!SaveSystem.HasSave) { StartNewGame(); return; }
+        if (LoadingScreen.Instance != null)
+        {
+            LoadingScreen.Instance.LoadIntoGame(GameFlow.ContinueGame);
+            return;
+        }
         GameFlow.ContinueGame();
         ShowView(View.None);
     }
@@ -763,7 +785,9 @@ public class MenuSystem : MonoBehaviour
         continueButton = MakeButton(left, "Play", "PLAY\n<size=19>CONTINUE STORY  |  ONLINE</size>", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -452f), new Vector2(680f, 118f), new Color(1f, 0.32f, 0.62f, 0.96f), true, 44, playAction);
         // Gradient look: warm orange wash on the right half + pink outer glow.
         continueButton.fill.color = new Color(1f, 0.32f, 0.62f, 0.96f);
-        GlassUI.Image(continueButton.root, "GradWarm", GlassUI.RoundFill, new Color(1f, 0.56f, 0.24f, 0.72f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2(360f, 110f));
+        // v0.3.5: the warm gradient sits under the label (sibling index 2, right after Shadow and Fill) so the text stays crisp.
+        var gradWarm = GlassUI.Image(continueButton.root, "GradWarm", GlassUI.RoundFill, new Color(1f, 0.56f, 0.24f, 0.62f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2(360f, 110f));
+        gradWarm.transform.SetSiblingIndex(2);
         GlassUI.Image(continueButton.root, "Glow", GlassUI.RoundStroke, new Color(1f, 0.35f, 0.62f, 0.45f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 138f));
         var playTri = GlassUI.Image(continueButton.root, "PlayTri", GlassUI.Arrow, new Color(1f, 1f, 1f, 0.96f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(62f, 0f), new Vector2(46f, 46f));
         playTri.type = Image.Type.Simple; playTri.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
@@ -785,19 +809,13 @@ public class MenuSystem : MonoBehaviour
         SetLeftLabel(aboutButton, 102f, 560f, 84f);
         startButtons.Add(aboutButton);
 
-        // ---- bottom row: STORE, SOCIAL CLUB, sound, settings (round)
-        // v0.3.2: the bottom block is raised so the save line and footer stay inside the frame (no clipping, no overlap).
-        UiButton store = MakeButton(left, "Store", "STORE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-252f, -818f), new Vector2(168f, 58f), new Color(0.42f, 0.60f, 1f, 0.9f), false, 24, delegate { HudNotifyShow("STORE  ·  VISIT THE SHOP IN THE CITY"); });
-        UiButton club = MakeButton(left, "SocialClub", "SOCIAL CLUB", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-74f, -818f), new Vector2(200f, 58f), new Color(0.42f, 0.60f, 1f, 0.9f), false, 24, delegate { HudNotifyShow("SOCIAL CLUB  ·  VICE CITY  ·  @TYLIAN.DEV"); });
-        startButtons.Add(store); startButtons.Add(club);
-        MakeRoundStartButton(left, new Vector2(128f, -818f), 58f, Ice, "SFX", delegate { float v = GameSettings.SfxVolume > 0.01f ? 0f : 0.85f; GameSettings.SetSfxVolume(v); StartSoundLabel(); });
-        MakeRoundStartButton(left, new Vector2(208f, -818f), 58f, Ice, "II", delegate { OpenSettings(View.Start); });
-
-        // ---- new game pill and save summary
-        newGameButton = MakeButton(left, "NewGame", "NEW GAME", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-224f, -892f), new Vector2(196f, 54f), new Color(0.28f, 0.86f, 1f, 0.9f), false, 24, StartNewGame);
+        // ---- bottom row (v0.3.5): sound toggle (round, real speaker icon) + NEW GAME button.
+        // The old STORE / SOCIAL CLUB pills only showed a toast, so they are gone.
+        sfxButton = MakeRoundStartButton(left, new Vector2(-311f, -818f), 58f, Ice, GlassUI.SpeakerIcon, "Sound", delegate { float v = GameSettings.SfxVolume > 0.01f ? 0f : 0.85f; GameSettings.SetSfxVolume(v); RefreshStart(); });
+        newGameButton = MakeButton(left, "NewGame", "NEW GAME", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(31f, -818f), new Vector2(618f, 58f), new Color(0.28f, 0.86f, 1f, 0.9f), false, 25, StartNewGame);
         startButtons.Add(newGameButton);
-        startSaveText = GlassUI.Text(left, "SaveSummary", "", 17, new Color(0.86f, 0.90f, 1f, 0.78f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -952f), new Vector2(680f, 24f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
-        GlassUI.Text(left, "Footer", "v0.3.2  ·  TOUCH · KEYBOARD · GAMEPAD  ·  MADE FOR IPHONE 15 PRO+", 15, new Color(1f, 1f, 1f, 0.45f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1004f), new Vector2(680f, 22f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
+        startSaveText = GlassUI.Text(left, "SaveSummary", "", 17, new Color(0.86f, 0.90f, 1f, 0.78f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -900f), new Vector2(680f, 24f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
+        GlassUI.Text(left, "Footer", "v" + Application.version + "  ·  TOUCH · KEYBOARD · GAMEPAD  ·  MADE FOR IPHONE 15 PRO+", 15, new Color(1f, 1f, 1f, 0.45f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -952f), new Vector2(680f, 22f), TextAnchor.MiddleCenter, true, FontStyle.Normal);
 
         // ---- RIGHT HALF: live aerial city view with pins, compass and the tap-to-expand map pill.
         mapTapRect = GlassUI.Rect("MapTapArea", full, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(1160f, 1200f));
@@ -824,18 +842,17 @@ public class MenuSystem : MonoBehaviour
         HudNotify.Show(text, Color.white, 2.5f);
     }
 
-    private void StartSoundLabel() { }
-
-    private UiButton MakeRoundStartButton(Transform parent, Vector2 pos, float d, Color accent, string text, Action onClick)
+    private UiButton MakeRoundStartButton(Transform parent, Vector2 pos, float d, Color accent, Sprite icon, string name, Action onClick)
     {
         var b = new UiButton();
         b.accent = accent; b.baseFill = new Color(0.08f, 0.10f, 0.22f, 0.66f); b.onClick = onClick;
-        b.root = GlassUI.Rect("Round_" + text, parent, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), pos, new Vector2(d, d));
+        b.root = GlassUI.Rect("Round_" + name, parent, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), pos, new Vector2(d, d));
         b.fill = GlassUI.Image(b.root, "Fill", GlassUI.Disc, b.baseFill, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d));
         b.fill.type = Image.Type.Simple; b.fill.raycastTarget = true;
         b.stroke = GlassUI.Image(b.root, "Stroke", GlassUI.CircleRing, new Color(1f, 1f, 1f, 0.72f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d));
         b.stroke.type = Image.Type.Simple;
-        b.label = GlassUI.Text(b.root, "Label", text, 22, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d), TextAnchor.MiddleCenter);
+        b.icon = GlassUI.Image(b.root, "Icon", icon, new Color(0.86f, 0.94f, 1f, 0.96f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d * 0.56f, d * 0.56f));
+        b.icon.type = Image.Type.Simple;
         startButtons.Add(b);
         return b;
     }
@@ -948,7 +965,21 @@ public class MenuSystem : MonoBehaviour
             if (MissionSystem.Instance != null && MissionSystem.Instance.HasActive) { HudNotifyShow("FINISH THE ACTIVE MISSION FIRST"); return; }
             if (!GameFlow.Playing)
             {
-                if (SaveSystem.HasSave) GameFlow.ContinueGame(); else GameFlow.StartNewGame();
+                bool cont = SaveSystem.HasSave;
+                if (LoadingScreen.Instance != null && LoadingScreen.Instance.Busy) return;
+                if (LoadingScreen.Instance != null)
+                {
+                    int idx = index;
+                    bool c = cont;
+                    ShowView(View.None);
+                    LoadingScreen.Instance.LoadIntoGame(delegate
+                    {
+                        if (c) GameFlow.ContinueGame(); else GameFlow.StartNewGame();
+                        if (MissionSystem.Instance != null) MissionSystem.Instance.StartMission(idx, true);
+                    });
+                    return;
+                }
+                if (cont) GameFlow.ContinueGame(); else GameFlow.StartNewGame();
             }
             if (MissionSystem.Instance != null)
             {
@@ -968,7 +999,7 @@ public class MenuSystem : MonoBehaviour
         RectTransform panel = GlassUI.GlassPanel(aboutRoot, "AboutPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 760f), GlassTint, 0.46f);
         GlassUI.Image(panel, "Accent", GlassUI.RoundFill, Ice, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -36f), new Vector2(10f, 48f));
         GlassUI.Text(panel, "Title", "ABOUT", 50, Color.white, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -30f), new Vector2(400f, 56f), TextAnchor.MiddleLeft);
-        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.2", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -44f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
+        GlassUI.Text(panel, "Sub", "VICE CITY  ·  v" + Application.version, 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -44f), new Vector2(420f, 30f), TextAnchor.MiddleRight);
         GlassUI.Text(panel, "Body",
             "GTA VI MOBILE  ·  VICE CITY\n\n" +
             "An open-world Vice City sandbox for iPhone 15 Pro and newer.\n" +
@@ -1018,7 +1049,7 @@ public class MenuSystem : MonoBehaviour
         RectTransform panel = GlassUI.GlassPanel(settingsRoot, "SettingsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1050f, 900f), GlassTint, 0.46f);
         GlassUI.Image(panel, "Accent", GlassUI.RoundFill, Pink, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -36f), new Vector2(10f, 48f));
         GlassUI.Text(panel, "Title", "SETTINGS", 50, Color.white, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -32f), new Vector2(600f, 58f), TextAnchor.MiddleLeft);
-        GlassUI.Text(panel, "Sub", "LIQUID GLASS  ·  v0.3.2", 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -46f), new Vector2(380f, 30f), TextAnchor.MiddleRight);
+        GlassUI.Text(panel, "Sub", "VICE CITY  ·  v" + Application.version, 22, Dim, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -46f), new Vector2(420f, 30f), TextAnchor.MiddleRight);
 
         string[] labels =
         {
@@ -1122,19 +1153,20 @@ public class MenuSystem : MonoBehaviour
         // (bottom centre made them collide with the mission prompt and the notification line).
         const float d = 70f;
         hudPauseRect = GlassUI.Rect("PauseButton", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-108f, -284f), new Vector2(d, d));
-        hudPauseBg = MakeRoundHudButton(hudPauseRect, d, Ice, "II", 28, false);
+        hudPauseBg = MakeRoundHudButton(hudPauseRect, d, Ice, GlassUI.PauseIcon, 34f);
         hudPhoneRect = GlassUI.Rect("PhoneButton", safe, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -284f), new Vector2(d, d));
-        hudPhoneBg = MakeRoundHudButton(hudPhoneRect, d, Pink, "TEL", 22, true);
+        hudPhoneBg = MakeRoundHudButton(hudPhoneRect, d, Pink, GlassUI.PhoneIcon, 36f);
     }
 
-    private static Image MakeRoundHudButton(RectTransform rt, float d, Color accent, string text, int fontSize, bool pill)
+    // v0.3.5: round HUD buttons show real drawn icons (pause bars, phone) instead of "II" / "TEL" text.
+    private static Image MakeRoundHudButton(RectTransform rt, float d, Color accent, Sprite icon, float iconSize)
     {
         GlassUI.Image(rt, "Shadow", GlassUI.SoftCircle, new Color(0f, 0f, 0.02f, 0.45f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -5f), new Vector2(d + 28f, d + 28f)).type = Image.Type.Simple;
         var fill = GlassUI.Image(rt, "Fill", GlassUI.Disc, new Color(0.05f, 0.07f, 0.16f, 0.66f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d));
         fill.type = Image.Type.Simple;
         GlassUI.Image(rt, "Ring", GlassUI.CircleRing, new Color(accent.r, accent.g, accent.b, 0.92f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d)).type = Image.Type.Simple;
-        var label = GlassUI.Text(rt, "Label", text, fontSize, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d, d), TextAnchor.MiddleCenter);
-        if (pill) label.rectTransform.anchoredPosition = new Vector2(0f, 1f);
+        var ico = GlassUI.Image(rt, "Icon", icon, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(iconSize, iconSize));
+        ico.type = Image.Type.Simple;
         return fill;
     }
 }

@@ -19,6 +19,11 @@ public static class GlassUI
     private static Sprite circleRing;
     private static Sprite arrow;
     private static Sprite gradV;
+    private static Sprite pauseIcon;
+    private static Sprite phoneIcon;
+    private static Sprite speakerIcon;
+    private static Sprite muteIcon;
+    private static Sprite spinnerArc;
 
     public static Font UIFont
     {
@@ -40,6 +45,11 @@ public static class GlassUI
     public static Sprite CircleRing { get { EnsureSprites(); return circleRing; } }
     public static Sprite Arrow { get { EnsureSprites(); return arrow; } }
     public static Sprite GradV { get { EnsureSprites(); return gradV; } }
+    public static Sprite PauseIcon { get { EnsureSprites(); return pauseIcon; } }
+    public static Sprite PhoneIcon { get { EnsureSprites(); return phoneIcon; } }
+    public static Sprite SpeakerIcon { get { EnsureSprites(); return speakerIcon; } }
+    public static Sprite MuteIcon { get { EnsureSprites(); return muteIcon; } }
+    public static Sprite SpinnerArc { get { EnsureSprites(); return spinnerArc; } }
 
     // ---------------------------------------------------------------- sprites
 
@@ -53,6 +63,123 @@ public static class GlassUI
         circleRing = MakeRing("GlassRing", 128, 0.055f);
         arrow = MakeArrow("GlassArrow", 48);
         gradV = MakeGradientV("GlassGradV", 8, 64);
+        pauseIcon = MakePauseIcon("GlassPauseIcon", 64);
+        phoneIcon = MakePhoneIcon("GlassPhoneIcon", 64);
+        speakerIcon = MakeSpeakerIcon("GlassSpeakerIcon", 64, false);
+        muteIcon = MakeSpeakerIcon("GlassMuteIcon", 64, true);
+        spinnerArc = MakeSpinnerArc("GlassSpinnerArc", 128);
+    }
+
+    // ---------------------------------------------------------------- v0.3.5 icon sprites (drawn from shapes, no font glyphs)
+
+    private static float RoundBox(float px, float py, float cx, float cy, float hx, float hy, float r)
+    {
+        float dx = Mathf.Abs(px - cx) - (hx - r);
+        float dy = Mathf.Abs(py - cy) - (hy - r);
+        float ox = Mathf.Max(dx, 0f), oy = Mathf.Max(dy, 0f);
+        return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(dx, dy), 0f) - r;
+    }
+
+    private static Sprite MakeShape(string name, int size, System.Func<float, float, float> alphaAt)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.name = name;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        tex.hideFlags = HideFlags.HideAndDontSave;
+        var px = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                px[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alphaAt(x + 0.5f, y + 0.5f)) * 255f));
+        tex.SetPixels32(px);
+        tex.Apply(false, true);
+        var sp = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        sp.name = name;
+        return sp;
+    }
+
+    private static Sprite MakePauseIcon(string name, int size)
+    {
+        float s = size / 64f;
+        return MakeShape(name, size, delegate (float x, float y)
+        {
+            float a = Mathf.Clamp01(0.5f - RoundBox(x, y, 22f * s, 32f * s, 5.5f * s, 17f * s, 3f * s));
+            float b = Mathf.Clamp01(0.5f - RoundBox(x, y, 42f * s, 32f * s, 5.5f * s, 17f * s, 3f * s));
+            return Mathf.Max(a, b);
+        });
+    }
+
+    private static Sprite MakePhoneIcon(string name, int size)
+    {
+        float s = size / 64f;
+        return MakeShape(name, size, delegate (float x, float y)
+        {
+            float d = RoundBox(x, y, 32f * s, 32f * s, 13f * s, 21f * s, 5.5f * s);
+            float ring = Mathf.Clamp01(0.5f - d) - Mathf.Clamp01(0.5f - (d + 3.4f * s));
+            float dot = Mathf.Clamp01(0.5f - RoundBox(x, y, 32f * s, 15.5f * s, 2.6f * s, 1.3f * s, 1.2f * s));
+            float bar = Mathf.Clamp01(0.5f - RoundBox(x, y, 32f * s, 47.5f * s, 5f * s, 1.4f * s, 1.3f * s));
+            return Mathf.Max(Mathf.Max(ring, dot), bar);
+        });
+    }
+
+    private static Sprite MakeSpeakerIcon(string name, int size, bool muted)
+    {
+        float s = size / 64f;
+        return MakeShape(name, size, delegate (float x, float y)
+        {
+            float px = x / s, py = y / s;
+            // speaker box
+            float box = Mathf.Clamp01(0.5f - RoundBox(px, py, 20f, 32f, 4.5f, 6f, 1.5f));
+            // cone (triangle that grows to the right)
+            float cone = 0f;
+            if (px >= 21f && px <= 38f)
+            {
+                float t = (px - 21f) / 17f;
+                float half = Mathf.Lerp(6f, 15f, t) * s;
+                cone = Mathf.Clamp01(half - Mathf.Abs(y - 32f * s) + 0.5f);
+            }
+            float a = Mathf.Max(box, cone);
+            if (!muted)
+            {
+                // two sound arcs opening to the right
+                float dx = x - 38f * s, dy = y - 32f * s;
+                float r = Mathf.Sqrt(dx * dx + dy * dy) / s;
+                if (px > 40f)
+                {
+                    float w1 = Mathf.Clamp01(1.5f - Mathf.Abs(r - 9f)) * Mathf.Clamp01((px - 40f) * 1.4f);
+                    float w2 = Mathf.Clamp01(1.5f - Mathf.Abs(r - 16f)) * Mathf.Clamp01((px - 40f) * 1.4f);
+                    a = Mathf.Max(a, Mathf.Max(w1, w2));
+                }
+            }
+            else
+            {
+                // cross
+                float cx = px - 49f, cy = py - 32f;
+                float d1 = Mathf.Abs(cx + cy) * 0.7071f - 1.6f;
+                float d2 = Mathf.Abs(cx - cy) * 0.7071f - 1.6f;
+                float l1 = Mathf.Abs(cx - cy) * 0.7071f - 8f;
+                float l2 = Mathf.Abs(cx + cy) * 0.7071f - 8f;
+                float cross = Mathf.Clamp01(0.5f - Mathf.Max(d1, l1)) + Mathf.Clamp01(0.5f - Mathf.Max(d2, l2));
+                a = Mathf.Max(a, Mathf.Clamp01(cross));
+            }
+            return a;
+        });
+    }
+
+    private static Sprite MakeSpinnerArc(string name, int size)
+    {
+        float c = size * 0.5f, radius = size * 0.38f, half = size * 0.052f;
+        return MakeShape(name, size, delegate (float x, float y)
+        {
+            float dx = x - c, dy = y - c;
+            float r = Mathf.Sqrt(dx * dx + dy * dy);
+            float ring = Mathf.Clamp01(half - Mathf.Abs(r - radius) + 0.5f);
+            float ang = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;           // -180..180
+            float t = Mathf.Repeat((ang + 90f + 360f) % 360f, 360f) / 250f; // arc spans 250 degrees
+            if (t > 1f) return 0f;
+            float fade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.45f)) * Mathf.SmoothStep(1f, 0.86f, t);
+            return ring * fade;
+        });
     }
 
     private static float RoundDist(float x, float y, float half, float r)
