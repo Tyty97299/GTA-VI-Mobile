@@ -275,10 +275,12 @@ public class AudioDirector : MonoBehaviour
         // Siren: 2D bed (quiet) + 3D emitter at the nearest police car for direction and Doppler.
         float nearest = 999f;
         if (playing && WantedSystem.Instance != null && WantedSystem.Instance.Stars > 0) nearest = WantedSystem.Instance.NearestUnitDistance;
-        bool sirenOn = playing && nearest < 95f;
-        float sirenTarget = sirenOn ? fx * Mathf.Clamp01(1f - nearest / 95f) * 0.42f : 0f;
-        sirenLevel = Mathf.MoveTowards(sirenLevel, sirenTarget, dt * 1.4f);
-        DriveLoop(sirenSource, sirenLevel * 0.35f, 0.004f, 1f, false);
+        // v0.4.1: the siren comes on as soon as the wanted level starts (first unit in range at once) and stays clear to 140 m.
+        bool policeActive = playing && WantedSystem.Instance != null && WantedSystem.Instance.Stars > 0 && WantedSystem.Instance.PoliceActive;
+        bool sirenOn = policeActive && nearest < 140f;
+        float sirenTarget = sirenOn ? fx * Mathf.Lerp(1f, 0.35f, Mathf.Clamp01(nearest / 140f)) * 0.62f : 0f;
+        sirenLevel = Mathf.MoveTowards(sirenLevel, sirenTarget, dt * 5f);
+        DriveLoop(sirenSource, sirenLevel * 0.50f, 0.004f, 1f, false);
         if (sirenEmitter != null && player != null)
         {
             carCacheTimer -= dt;
@@ -313,7 +315,7 @@ public class AudioDirector : MonoBehaviour
             sirenEmitter.position = best + Vector3.up * 1.3f;
         }
         if (sirenOn && siren3dSource != null && !siren3dSource.isPlaying) siren3dSource.Play();
-        siren3dLevel = Mathf.MoveTowards(siren3dLevel, sirenOn ? sirenLevel : 0f, dt * 1.4f);
+        siren3dLevel = Mathf.MoveTowards(siren3dLevel, sirenOn ? sirenLevel : 0f, dt * 5f);
         DriveLoop(siren3dSource, siren3dLevel, 0.004f, 1f, false);
 
         // Horn: held with the HORN button while driving.

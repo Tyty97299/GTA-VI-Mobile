@@ -213,6 +213,14 @@ public class MinimapHUD : MonoBehaviour
         infoText = GlassUI.Text(safe, "District", "VICE BEACH", 25, Color.white, new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(22f + MapSize * 0.5f, -(MapSize + 24f)), new Vector2(MapSize + 60f, 32f), TextAnchor.MiddleCenter);
         GlassUI.Text(safe, "Clock", "", 20, new Color(1f, 0.86f, 0.48f, 0.95f), new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(22f + MapSize * 0.5f, -(MapSize + 58f)), new Vector2(MapSize + 60f, 26f), TextAnchor.MiddleCenter).name = "ClockText";
 
+        // v0.4.1: compact speed readout for driving, tucked at the bottom centre between the steer stick and the pedals.
+        speedCard = GlassUI.Rect("SpeedCard", safe, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(236f, 78f));
+        GlassUI.Image(speedCard, "Ring", GlassUI.Disc, new Color(1f, 1f, 1f, 0.22f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(250f, 90f)).type = Image.Type.Simple;
+        GlassUI.Image(speedCard, "Back", GlassUI.Disc, new Color(0.03f, 0.05f, 0.11f, 0.60f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(236f, 78f)).type = Image.Type.Simple;
+        speedValueText = GlassUI.Text(speedCard, "SpeedValue", "0", 40, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-24f, 1f), new Vector2(130f, 56f), TextAnchor.MiddleRight);
+        GlassUI.Text(speedCard, "SpeedUnit", "KM/H", 17, new Color(0.62f, 0.92f, 1f, 0.95f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(50f, -4f), new Vector2(90f, 26f), TextAnchor.MiddleLeft);
+        speedCard.gameObject.SetActive(false);
+
         canvas.enabled = false;
     }
 
@@ -232,6 +240,25 @@ public class MinimapHUD : MonoBehaviour
 
         Vector3 ppos = player.transform.position;
         bool driving = player.InCar && player.car != null;
+
+        // v0.4.1 driving HUD: shrink the round map a little and show the speed pill; both stay visible while driving.
+        driveLerp = Mathf.MoveTowards(driveLerp, driving ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+        float mapScale = Mathf.Lerp(1f, 0.78f, driveLerp);
+        if (mapRoot != null && Mathf.Abs(mapRoot.localScale.x - mapScale) > 0.001f) mapRoot.localScale = new Vector3(mapScale, mapScale, 1f);
+        if (speedCard != null)
+        {
+            bool showSpeed = driveLerp > 0.01f;
+            if (speedCard.gameObject.activeSelf != showSpeed) speedCard.gameObject.SetActive(showSpeed);
+            if (showSpeed)
+            {
+                float sc = Mathf.Lerp(0.86f, 1f, driveLerp);
+                speedCard.localScale = new Vector3(sc, sc, 1f);
+                float kmh = player.car != null ? Mathf.Abs(player.car.SpeedKmh) : 0f;
+                string stxt = Mathf.RoundToInt(kmh).ToString();
+                if (speedValueText != null && speedValueText.text != stxt) speedValueText.text = stxt;
+            }
+        }
+
         spanTarget = driving ? 210f : 150f;
         span = Mathf.Lerp(span, spanTarget, 1f - Mathf.Exp(-3f * Time.unscaledDeltaTime));
 
@@ -267,6 +294,9 @@ public class MinimapHUD : MonoBehaviour
     }
 
     private Text clockText;
+    private RectTransform speedCard;
+    private Text speedValueText;
+    private float driveLerp;
 
     private void ApplySafe()
     {

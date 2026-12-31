@@ -44,6 +44,7 @@ public class PlayerRig : MonoBehaviour
         }
         rightHand = FindRightHand(transform);
         ResolveAimBones();
+        PedPalette.EnableAssetFill(gameObject);   // v0.4.1: turn the self-fill emission back on after the asset reload
     }
 
     // v0.3.6: procedural aim pose for the humanoid rig. The old limb rig raised the arms while

@@ -137,7 +137,7 @@ public class WantedSystem : MonoBehaviour
         LastCrimeTime = Time.time;
         LastKnownPos = pos;
         seenHoldUntil = Time.time + 1.0f;
-        responseDelayUntil = Mathf.Max(responseDelayUntil, Time.time + 0.7f);
+        responseDelayUntil = Mathf.Max(responseDelayUntil, Time.time + 0.25f);   // v0.4.1: first unit on scene within ~3 s
         SetStars(want);
     }
 
@@ -158,7 +158,7 @@ public class WantedSystem : MonoBehaviour
         if (Stars == 0 && old > 0)
             respraySafeUntil = Mathf.Max(respraySafeUntil, Time.time + 1.5f);
         if (Stars > old && old == 0)
-            responseDelayUntil = Mathf.Max(responseDelayUntil, Time.time + 0.7f);
+            responseDelayUntil = Mathf.Max(responseDelayUntil, Time.time + 0.25f);
     }
 
     /// <summary>Called by the respray garage: clears the wanted level and keeps police away for a while.</summary>

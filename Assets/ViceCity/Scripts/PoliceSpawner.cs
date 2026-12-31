@@ -27,6 +27,8 @@ public class PoliceSpawner : MonoBehaviour
         public bool roadblock;
         public Renderer lightRed;
         public Renderer lightBlue;
+        public Light lightRedSrc;
+        public Light lightBlueSrc;
         public MaterialPropertyBlock block;
         public float officerCooldown;
         public float roadblockSide;
@@ -163,8 +165,27 @@ public class PoliceSpawner : MonoBehaviour
 
     private void AddLightBar(Transform carRoot, UnitSlot slot)
     {
-        slot.lightRed = AddLight(carRoot, "LightRed", new Vector3(-0.32f, 1.34f, -0.1f), redLightMat);
-        slot.lightBlue = AddLight(carRoot, "LightBlue", new Vector3(0.32f, 1.34f, -0.1f), blueLightMat);
+        slot.lightRed = AddLight(carRoot, "LightRed", new Vector3(-0.34f, 1.38f, -0.1f), redLightMat);
+        slot.lightBlue = AddLight(carRoot, "LightBlue", new Vector3(0.34f, 1.38f, -0.1f), blueLightMat);
+        // v0.4.1: flashing beacon point lights so the cruiser is easy to spot in the distance and at dusk.
+        slot.lightRedSrc = AddBeaconLight(carRoot, "BeaconRed", new Vector3(-0.34f, 1.8f, -0.1f), new Color(1f, 0.10f, 0.08f));
+        slot.lightBlueSrc = AddBeaconLight(carRoot, "BeaconBlue", new Vector3(0.34f, 1.8f, -0.1f), new Color(0.14f, 0.30f, 1f));
+    }
+
+    private static Light AddBeaconLight(Transform parent, string name, Vector3 localPos, Color color)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        var l = go.AddComponent<Light>();
+        l.type = LightType.Point;
+        l.color = color;
+        l.range = 15f;
+        l.intensity = 0f;
+        l.shadows = LightShadows.None;
+        l.renderMode = LightRenderMode.Auto;
+        l.enabled = false;
+        return l;
     }
 
     private static Renderer AddLight(Transform parent, string name, Vector3 localPos, Material mat)
@@ -177,7 +198,7 @@ public class PoliceSpawner : MonoBehaviour
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
         go.transform.localRotation = Quaternion.identity;
-        go.transform.localScale = new Vector3(0.32f, 0.12f, 0.22f);
+        go.transform.localScale = new Vector3(0.42f, 0.13f, 0.24f);
         var mr = go.GetComponent<MeshRenderer>();
         mr.sharedMaterial = mat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -333,7 +354,7 @@ public class PoliceSpawner : MonoBehaviour
         int guard = 0;
         while (chasers < targetChasers && guard++ < 3)
         {
-            if (!TrySpawnChaser(playerPos)) break;
+            if (!TrySpawnChaser(playerPos, chasers == 0)) break;
             chasers++;
         }
         while (chasers > targetChasers)
@@ -373,7 +394,7 @@ public class PoliceSpawner : MonoBehaviour
         ActiveRoadblockCount = roadblocks;
     }
 
-    private bool TrySpawnChaser(Vector3 playerPos)
+    private bool TrySpawnChaser(Vector3 playerPos, bool leadUnit)
     {
         UnitSlot free = null;
         for (int i = 0; i < slots.Length; i++)
@@ -384,7 +405,13 @@ public class PoliceSpawner : MonoBehaviour
 
         int idx;
         Vector3 pos, dir;
-        if (!TryPickRoadPoint(playerPos, out idx, out pos, out dir)) return false;
+        // v0.4.1: the first unit of a wanted episode appears ahead of a driving player, in the camera view,
+        // and closes in within about 3 s. Later units spawn behind and come up the road as before.
+        bool lead = leadUnit && player != null && player.InCar;
+        if (!(lead && TryPickLeadRoadPoint(playerPos, out idx, out pos, out dir)))
+        {
+            if (!TryPickRoadPoint(playerPos, out idx, out pos, out dir)) return false;
+        }
 
         free.roadblock = false;
         free.officerCooldown = 0f;
@@ -460,6 +487,39 @@ public class PoliceSpawner : MonoBehaviour
             if (d < bestSq) { bestSq = d; best = i; }
         }
         return best;
+    }
+
+    /// <summary>v0.4.1 lead intercept: a road point 40 to 64 m AHEAD of the player along the loop, inside the view.</summary>
+    private bool TryPickLeadRoadPoint(Vector3 playerPos, out int idx, out Vector3 pos, out Vector3 dir)
+    {
+        int playerIdx = NearestRouteIndex(playerPos);
+        int n = route.count;
+        float playerCum = route.cum[playerIdx];
+        for (int step = 4; step < 70; step++)
+        {
+            int cand = (playerIdx + step) % n;
+            Vector3 p = route.points[cand];
+            float along = route.cum[cand] - playerCum;
+            if (along < 0f) along += route.total;
+            if (along < 38f) continue;
+            if (along > 68f) break;
+            if (TrafficRoads.IsInJunction(p)) continue;
+            if (IsBlocked(p, 9f)) continue;
+            float d = GameUtil.FlatDist(p, playerPos);
+            if (d < 30f || d > 85f) continue;
+            int next = (cand + 1) % n;
+            Vector3 dd = route.points[next] - p;
+            dd.y = 0f;
+            if (dd.sqrMagnitude < 0.01f) continue;
+            idx = cand;
+            pos = p;
+            dir = dd.normalized;
+            return true;
+        }
+        idx = -1;
+        pos = Vector3.zero;
+        dir = Vector3.forward;
+        return false;
     }
 
     private bool TryPickRoadPoint(Vector3 playerPos, out int idx, out Vector3 pos, out Vector3 dir)
@@ -794,8 +854,8 @@ public class PoliceSpawner : MonoBehaviour
         float t = Time.time * 7f;
         float redOn = Mathf.PingPong(t, 1f) > 0.5f ? 1f : 0.05f;
         float blueOn = 1.5f - redOn;
-        Color r = new Color(1f, 0.08f, 0.06f) * (redOn * 3.2f);
-        Color b = new Color(0.12f, 0.28f, 1f) * (blueOn * 3.2f);
+        Color r = new Color(1f, 0.12f, 0.08f) * (redOn * 5.6f);
+        Color b = new Color(0.16f, 0.32f, 1f) * (blueOn * 5.6f);
         r.a = 1f;
         b.a = 1f;
         for (int i = 0; i < slots.Length; i++)
@@ -811,6 +871,22 @@ public class PoliceSpawner : MonoBehaviour
             {
                 s.block.SetColor("_EmissionColor", b);
                 s.lightBlue.SetPropertyBlock(s.block);
+            }
+            // v0.4.1: one beacon light on at a time (red / blue alternate).
+            bool redLit = redOn > 0.6f;
+            if (s.lightRedSrc != null)
+            {
+                float li = redLit ? 3.4f : 0f;
+                s.lightRedSrc.intensity = li;
+                bool on = li > 0.01f;
+                if (s.lightRedSrc.enabled != on) s.lightRedSrc.enabled = on;
+            }
+            if (s.lightBlueSrc != null)
+            {
+                float li = redLit ? 0f : 3.4f;
+                s.lightBlueSrc.intensity = li;
+                bool on = li > 0.01f;
+                if (s.lightBlueSrc.enabled != on) s.lightBlueSrc.enabled = on;
             }
         }
     }
@@ -919,10 +995,11 @@ public class PoliceOfficer : MonoBehaviour
         float stride = 4f * 0.84f * Mathf.Sin(swingAngle * Mathf.Deg2Rad);
         animPhase += dt * (stride > 0.05f ? (Mathf.PI * 2f * speed) / stride : 0f);
         float swing = Mathf.Sin(animPhase) * swingAngle;
-        if (visual.legL != null) visual.legL.localRotation = Quaternion.Euler(swing, 0f, 0f);
-        if (visual.legR != null) visual.legR.localRotation = Quaternion.Euler(-swing, 0f, 0f);
-        if (visual.armL != null) visual.armL.localRotation = Quaternion.Euler(-swing * 0.6f, 0f, 0f);
-        if (visual.armR != null) visual.armR.localRotation = Quaternion.Euler(onFoot && dist < 20f ? -78f : swing * 0.6f, 0f, 0f);
+        if (visual.legL != null) visual.legL.localRotation = Quaternion.Euler(swing, 0f, 0f) * visual.legLRot;
+        if (visual.legR != null) visual.legR.localRotation = Quaternion.Euler(-swing, 0f, 0f) * visual.legRRot;
+        if (visual.armL != null) visual.armL.localRotation = Quaternion.Euler(-swing * 0.6f, 0f, 0f) * visual.armLRot;
+        if (visual.armR != null) visual.armR.localRotation = Quaternion.Euler(onFoot && dist < 20f ? -78f : swing * 0.6f, 0f, 0f) * visual.armRRot;
+        if (visual.torso != null) visual.torso.localRotation = visual.torsoRot;
 
         // Officers give up after a long time without a unit nearby.
         if (lifeTimer > 35f) Deactivate();

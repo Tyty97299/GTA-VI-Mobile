@@ -468,7 +468,7 @@ public class MobileTouchControls : MonoBehaviour
         scaleFactor = Mathf.Max(0.01f, canvas.scaleFactor);
 
         joystickCenter = RectTransformUtility.WorldToScreenPoint(null, joystickRoot.position);
-        float zone = (JoystickRadius + 96f) * touchScale * scaleFactor;
+        float zone = (JoystickRadius + 96f) * touchScale * (driving ? 0.80f : 1f) * scaleFactor;
         joystickZoneRight = joystickCenter.x + zone;
         joystickZoneLeft = joystickCenter.x - zone;
         joystickZoneTop = joystickCenter.y + zone;
@@ -705,6 +705,7 @@ public class MobileTouchControls : MonoBehaviour
         SetButtonVisible(handbrakeButton, driving);
         SetButtonVisible(hornButton, driving);
         PlaceButton(carButton, driving ? carSlotPos : enterFootSlotPos);
+        if (built) ApplyLayout();      // v0.4.1: compact, see-through driving layout
     }
 
     /// <summary>Puts a button at a corner slot (x = distance from the side edge), flipped when mirrored.</summary>
@@ -712,7 +713,9 @@ public class MobileTouchControls : MonoBehaviour
     {
         if (b == null) return;
         b.slotOffset = new Vector2(Mathf.Abs(slot.x), slot.y);
-        b.root.anchoredPosition = new Vector2((mirrored ? 1f : -1f) * b.slotOffset.x, b.slotOffset.y);
+        // v0.4.1: while driving the pedal cluster is smaller and tucked closer into the corner.
+        float k = driving ? 0.80f : 1f;
+        b.root.anchoredPosition = new Vector2((mirrored ? 1f : -1f) * b.slotOffset.x * k, b.slotOffset.y * k);
     }
 
     /// <summary>Applies the Settings touch size and left / right handed layout to the whole control set.</summary>
@@ -723,9 +726,10 @@ public class MobileTouchControls : MonoBehaviour
         mirrored = GameSettings.TouchLayout == 1;
 
         joystickRoot.anchorMin = joystickRoot.anchorMax = mirrored ? new Vector2(1f, 0f) : new Vector2(0f, 0f);
-        float jx = Margin + JoystickRadius;
+        float jDrive = driving ? 0.80f : 1f;
+        float jx = Margin + JoystickRadius * jDrive;
         joystickRoot.anchoredPosition = new Vector2(mirrored ? -jx : jx, jx);
-        joystickRoot.localScale = new Vector3(touchScale, touchScale, 1f);
+        joystickRoot.localScale = new Vector3(touchScale * jDrive, touchScale * jDrive, 1f);
 
         Vector2 anchor = mirrored ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
         ApplyButtonLayout(jumpButton, anchor);
@@ -748,8 +752,9 @@ public class MobileTouchControls : MonoBehaviour
         if (b == null) return;
         b.root.anchorMin = b.root.anchorMax = anchor;
         PlaceButton(b, b.slotOffset);
-        b.root.localScale = new Vector3(touchScale, touchScale, 1f);
-        b.radius = b.baseDiameter * 0.5f * touchScale;
+        float bs = touchScale * (driving ? 0.72f : 1f);
+        b.root.localScale = new Vector3(bs, bs, 1f);
+        b.radius = b.baseDiameter * 0.5f * bs;
     }
 
     private void SetButtonVisible(TouchButton b, bool visible)
@@ -828,15 +833,20 @@ public class MobileTouchControls : MonoBehaviour
 
         bool running = !driving && MobileTouchInput.Run;
         SetText(joystickLabel, driving ? "STEER" : (running ? "RUN" : "MOVE"));
-        joystickBaseFill.color = new Color(FillColor.r, FillColor.g, FillColor.b, stickHeld ? 0.50f : 0.40f);
-        joystickBaseRing.color = new Color(1f, 1f, 1f, stickHeld ? 0.80f : 0.58f);
+        // v0.4.1: the driving controls are translucent so the road ahead stays readable.
+        joystickBaseFill.color = driving
+            ? new Color(FillColor.r, FillColor.g, FillColor.b, stickHeld ? 0.30f : 0.22f)
+            : new Color(FillColor.r, FillColor.g, FillColor.b, stickHeld ? 0.50f : 0.40f);
+        joystickBaseRing.color = driving
+            ? new Color(1f, 1f, 1f, stickHeld ? 0.64f : 0.42f)
+            : new Color(1f, 1f, 1f, stickHeld ? 0.80f : 0.58f);
         knobFill.color = running
             ? new Color(AccentRun.r, AccentRun.g, AccentRun.b, 0.96f)
-            : new Color(0.93f, 0.97f, 1f, stickHeld ? 0.94f : 0.80f);
+            : new Color(0.93f, 0.97f, 1f, driving ? (stickHeld ? 0.82f : 0.58f) : (stickHeld ? 0.94f : 0.80f));
         knobRing.color = running
             ? new Color(1f, 1f, 1f, 0.95f)
-            : new Color(AccentJump.r, AccentJump.g, AccentJump.b, 0.95f);
-        joystickLabel.color = running ? new Color(1f, 0.62f, 0.82f, 1f) : new Color(1f, 1f, 1f, 0.78f);
+            : new Color(AccentJump.r, AccentJump.g, AccentJump.b, driving ? 0.72f : 0.95f);
+        joystickLabel.color = running ? new Color(1f, 0.62f, 0.82f, 1f) : new Color(1f, 1f, 1f, driving ? 0.62f : 0.78f);
 
         // Enter / Exit button: lights up when the action will work (same rules as the E key).
         if (driving)
@@ -909,6 +919,13 @@ public class MobileTouchControls : MonoBehaviour
             ring = new Color(1f, 1f, 1f, 0.98f);
             text = Color.white;
         }
+        else if (driving)
+        {
+            // v0.4.1: see-through driving buttons.
+            fill = new Color(FillColor.r, FillColor.g, FillColor.b, 0.30f);
+            ring = new Color(1f, 1f, 1f, 0.46f);
+            text = new Color(1f, 1f, 1f, 0.84f);
+        }
         else
         {
             fill = FillColor;
@@ -920,7 +937,7 @@ public class MobileTouchControls : MonoBehaviour
         b.ring.color = ring;
         b.label.color = text;
 
-        float s = (pressed && !b.dimmed ? 0.94f : 1f) * touchScale;
+        float s = (pressed && !b.dimmed ? 0.94f : 1f) * touchScale * (driving ? 0.72f : 1f);
         if (!Mathf.Approximately(b.root.localScale.x, s)) b.root.localScale = new Vector3(s, s, 1f);
     }
 

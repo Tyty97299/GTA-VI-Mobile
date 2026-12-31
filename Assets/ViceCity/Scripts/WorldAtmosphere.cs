@@ -79,6 +79,8 @@ public class WorldAtmosphere : MonoBehaviour
     private Bloom bloom;
     private Vignette vignette;
     private Material waterMat;
+    private Renderer ridgeRenderer;
+    private Material[] ridgeMats;
     private Color waterDeep, waterShallow, waterSky;
     private Material[] wetMats;
     private Color[] wetBase;
@@ -549,6 +551,34 @@ public class WorldAtmosphere : MonoBehaviour
             // v0.4.0: distant water fades into the sky's own horizon haze (sea and sky meet without a seam).
             Color hazeCol = Color.Lerp(horizon, fog, 0.5f);
             waterMat.SetColor("_HazeColor", hazeCol * (night ? 0.50f : 1.0f) * (1f - overcast * 0.25f));
+        }
+
+        // ---- v0.4.1 coastal ridge distance haze: follows the fog / horizon colour of the time of day.
+        if (ridgeRenderer == null)
+        {
+            var ridgeGo = GameObject.Find("Coastal Ridge (v0.4.1)");
+            if (ridgeGo != null)
+            {
+                ridgeRenderer = ridgeGo.GetComponent<Renderer>();
+                ridgeMats = ridgeRenderer != null ? ridgeRenderer.materials : null;   // runtime instances: never write into the material asset
+            }
+        }
+        if (ridgeMats != null)
+        {
+            Color ridgeHaze = Color.Lerp(horizon, fog, 0.55f);
+            ridgeHaze *= night ? 0.42f : (1f - overcast * 0.22f);
+            ridgeHaze.a = 1f;
+            float hazeMax = Mathf.Lerp(0.60f, 0.82f, overcast) * (night ? 0.80f : 1f);
+            Color ridgeAmb = night ? new Color(0.24f, 0.28f, 0.40f) : new Color(0.52f, 0.60f, 0.72f);
+            ridgeAmb = Color.Lerp(ridgeAmb, ridgeAmb * 1.15f, overcast);
+            for (int ri = 0; ri < ridgeMats.Length; ri++)
+            {
+                Material rm = ridgeMats[ri];
+                if (rm == null) continue;
+                rm.SetColor("_HazeColor", ridgeHaze);
+                rm.SetFloat("_HazeMax", hazeMax);
+                rm.SetColor("_Ambient", ridgeAmb);
+            }
         }
 
         // ---- wet roads

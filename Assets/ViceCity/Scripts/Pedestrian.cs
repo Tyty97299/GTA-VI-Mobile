@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>What a pedestrian is doing right now. Decided from needs, senses and memory, not a script.</summary>
@@ -18,12 +19,17 @@ public enum PedState
     GetUp
 }
 
-/// <summary>Shared low-poly outfit materials for pedestrians and police officers (made once).</summary>
+/// <summary>Shared lit outfit materials for pedestrians and police officers (made once).
+/// v0.4.1: outfit layout [0]=shirt, [1]=pants, [2]=skin, [3]=hair, [4]=shoes, [5]=eye white, [6]=iris, [7]=lips.
+/// Cloth uses a weave normal map and matte roughness; skin is smooth and warm.</summary>
 public static class PedPalette
 {
     public const int OutfitCount = 8;
     private static Material[][] outfits;
     private static Material[] policeOutfit;
+    private static Material eyeWhiteMat, irisMat, lipsMat;
+    private static Texture2D clothNormal;
+    private static bool clothChecked;
 
     public static void Reset()
     {
@@ -38,16 +44,36 @@ public static class PedPalette
         return outfits[i];
     }
 
+    private static Material EyeWhite()
+    {
+        if (eyeWhiteMat == null) eyeWhiteMat = MakeLit("PedEyeWhite", new Color(0.93f, 0.93f, 0.90f), 0.78f, false);
+        return eyeWhiteMat;
+    }
+
+    private static Material Iris()
+    {
+        if (irisMat == null) irisMat = MakeLit("PedIris", new Color(0.20f, 0.12f, 0.07f), 0.82f, false);
+        return irisMat;
+    }
+
+    private static Material Lips()
+    {
+        if (lipsMat == null) lipsMat = MakeLit("PedLips", new Color(0.62f, 0.33f, 0.28f), 0.36f, false);
+        return lipsMat;
+    }
+
     public static Material[] Police()
     {
         if (policeOutfit == null)
         {
             policeOutfit = new[]
             {
-                MakeLit("CopShirt", new Color(0.10f, 0.16f, 0.34f), 0.35f),
-                MakeLit("CopPants", new Color(0.07f, 0.09f, 0.15f), 0.3f),
-                MakeLit("CopSkin", new Color(0.86f, 0.68f, 0.52f), 0.35f),
-                MakeLit("CopHair", new Color(0.08f, 0.07f, 0.07f), 0.2f)
+                MakeLit("CopShirt", new Color(0.09f, 0.15f, 0.34f), 0.20f, true),
+                MakeLit("CopPants", new Color(0.06f, 0.08f, 0.14f), 0.18f, true),
+                MakeLit("CopSkin", new Color(0.80f, 0.56f, 0.40f), 0.40f, false),
+                MakeLit("CopHair", new Color(0.07f, 0.06f, 0.055f), 0.42f, false),
+                MakeLit("CopShoes", new Color(0.035f, 0.035f, 0.04f), 0.48f, false),
+                EyeWhite(), Iris(), Lips()
             };
         }
         return policeOutfit;
@@ -62,26 +88,59 @@ public static class PedPalette
         };
         Color[] pants =
         {
-            new Color(0.16f, 0.18f, 0.26f), new Color(0.30f, 0.26f, 0.20f), new Color(0.12f, 0.12f, 0.14f), new Color(0.24f, 0.32f, 0.46f)
+            new Color(0.16f, 0.18f, 0.26f), new Color(0.36f, 0.30f, 0.22f), new Color(0.12f, 0.12f, 0.14f), new Color(0.24f, 0.32f, 0.46f),
+            new Color(0.28f, 0.30f, 0.20f), new Color(0.42f, 0.40f, 0.36f), new Color(0.18f, 0.16f, 0.22f), new Color(0.30f, 0.24f, 0.18f)
         };
         Color[] skins =
         {
-            new Color(0.96f, 0.80f, 0.66f), new Color(0.80f, 0.60f, 0.44f), new Color(0.55f, 0.38f, 0.26f), new Color(0.34f, 0.24f, 0.18f)
+            new Color(0.93f, 0.71f, 0.54f), new Color(0.80f, 0.56f, 0.40f), new Color(0.56f, 0.38f, 0.26f), new Color(0.36f, 0.25f, 0.18f)
+        };
+        Color[] hairs =
+        {
+            new Color(0.11f, 0.08f, 0.06f), new Color(0.05f, 0.045f, 0.04f), new Color(0.28f, 0.16f, 0.08f), new Color(0.58f, 0.45f, 0.25f),
+            new Color(0.30f, 0.28f, 0.26f)
+        };
+        Color[] shoes =
+        {
+            new Color(0.90f, 0.89f, 0.86f), new Color(0.05f, 0.05f, 0.055f), new Color(0.42f, 0.30f, 0.18f), new Color(0.16f, 0.12f, 0.09f)
         };
         outfits = new Material[OutfitCount][];
         for (int i = 0; i < OutfitCount; i++)
         {
             outfits[i] = new[]
             {
-                MakeLit("PedShirt" + i, shirts[i], 0.3f),
-                MakeLit("PedPants" + i, pants[i % pants.Length], 0.25f),
-                MakeLit("PedSkin" + i, skins[(i * 3) % skins.Length], 0.35f),
-                MakeLit("PedHair" + i, new Color(0.12f, 0.09f, 0.07f), 0.2f)
+                MakeLit("PedShirt" + i, shirts[i], 0.20f, true),
+                MakeLit("PedPants" + i, pants[i % pants.Length], 0.16f, true),
+                MakeLit("PedSkin" + i, skins[(i * 3) % skins.Length], 0.40f, false),
+                MakeLit("PedHair" + i, hairs[(i * 2) % hairs.Length], 0.42f, false),
+                MakeLit("PedShoes" + i, shoes[(i + 1) % shoes.Length], 0.44f, false),
+                EyeWhite(), Iris(), Lips()
             };
         }
     }
 
-    private static Material MakeLit(string name, Color color, float smoothness)
+    /// <summary>v0.4.1: Unity drops the _EMISSION keyword when it reloads the character material assets on
+    /// Play Mode entry, so the self-fill colour stored in each asset material (hero, fleeing driver) is
+    /// switched back on here. Materials without a fill colour are left alone.</summary>
+    public static void EnableAssetFill(GameObject root)
+    {
+        if (root == null) return;
+        var rends = root.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < rends.Length; i++)
+        {
+            var mats = rends[i].sharedMaterials;
+            for (int k = 0; k < mats.Length; k++)
+            {
+                Material m = mats[k];
+                if (m == null || !m.HasProperty("_EmissionColor")) continue;
+                if (m.GetColor("_EmissionColor").maxColorComponent <= 0.0001f) continue;
+                if (!m.IsKeywordEnabled("_EMISSION")) m.EnableKeyword("_EMISSION");
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+        }
+    }
+
+    private static Material MakeLit(string name, Color color, float smoothness, bool cloth)
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
@@ -92,19 +151,50 @@ public static class PedPalette
         if (m.HasProperty("_Color")) m.SetColor("_Color", color);
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
         if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+        // v0.4.1: a small self-fill keeps peds readable when backlit (cloth a bit more than skin/eyes).
+        if (m.HasProperty("_EmissionColor"))
+        {
+            Color fill = color * (cloth ? 0.16f : 0.05f); fill.a = 1f;
+            m.SetColor("_EmissionColor", fill);
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+        }
+        if (cloth && m.HasProperty("_BumpMap"))
+        {
+            if (!clothChecked) { clothChecked = true; clothNormal = Resources.Load<Texture2D>("Characters/T_Cloth_N"); }
+            if (clothNormal != null)
+            {
+                m.SetTexture("_BumpMap", clothNormal);
+                m.SetFloat("_BumpScale", 0.4f);
+                m.EnableKeyword("_NORMALMAP");
+            }
+        }
         return m;
     }
 }
 
-/// <summary>Limb transforms and renderers of a small blocky human, reused by pedestrians and police officers.</summary>
+/// <summary>Limb transforms and renderers of a pedestrian figure (v0.4.1: lit Blender human with face, hair and cloth).
+/// The old box figure stays as a fallback when the Character prefab is missing.</summary>
 public struct PedVisual
 {
     public Transform root, torso, head, armL, armR, legL, legR;
     public Renderer torsoR, headR, hairR, armLR, armRR, legLR, legRR;
     public Vector3 torsoBase;
     public float torsoHeight;
+    public float headBaseY;
+    public bool human;
+    // v0.4.1: the FBX parts carry a -90 deg X rotation that stands their Z-up mesh up. Animation must
+    // compose around it (Euler(swing) * baseRot); overwriting localRotation lays the parts flat.
+    public Quaternion torsoRot, armLRot, armRRot, legLRot, legRRot;
+    private Renderer[] parts;
+    private string[][] partSlots;
 
+    private static GameObject pedTemplate;
     private static Mesh cubeMesh;
+    private static readonly int[] TorsoSlots = { 0, 1 };
+    private static readonly int[] HeadSlots = { 2, 3, 5, 6, 7 };
+    private static readonly int[] ArmSlots = { 0, 2 };
+    private static readonly int[] LegSlots = { 1, 4 };
 
     private static Mesh CubeMesh()
     {
@@ -149,6 +239,52 @@ public struct PedVisual
         return t;
     }
 
+    private static int OutfitIndex(string slot, int fallback)
+    {
+        if (slot.IndexOf("Shirt", System.StringComparison.OrdinalIgnoreCase) >= 0) return 0;
+        if (slot.IndexOf("Pants", System.StringComparison.OrdinalIgnoreCase) >= 0) return 1;
+        if (slot.IndexOf("Skin", System.StringComparison.OrdinalIgnoreCase) >= 0) return 2;
+        if (slot.IndexOf("Hair", System.StringComparison.OrdinalIgnoreCase) >= 0) return 3;
+        if (slot.IndexOf("Shoes", System.StringComparison.OrdinalIgnoreCase) >= 0) return 4;
+        if (slot.IndexOf("Iris", System.StringComparison.OrdinalIgnoreCase) >= 0) return 6;
+        if (slot.IndexOf("Eye", System.StringComparison.OrdinalIgnoreCase) >= 0) return 5;
+        if (slot.IndexOf("Lip", System.StringComparison.OrdinalIgnoreCase) >= 0) return 7;
+        return fallback;
+    }
+
+    private static Transform FindPart(Transform root, string name)
+    {
+        Transform[] all = root.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++) if (all[i].name == name) return all[i];
+        return null;
+    }
+
+    private static void SetLayerDeep(Transform t, int layer)
+    {
+        t.gameObject.layer = layer;
+        for (int i = 0; i < t.childCount; i++) SetLayerDeep(t.GetChild(i), layer);
+    }
+
+    private static string[] AssignPart(Transform part, Material[] outfit, int[] fallback)
+    {
+        var r = part.GetComponent<Renderer>();
+        if (r == null) return null;
+        Material[] src = r.sharedMaterials;
+        int n = Mathf.Max(src.Length, 1);
+        var dst = new Material[n];
+        var slots = new string[n];
+        for (int i = 0; i < n; i++)
+        {
+            string slot = i < src.Length && src[i] != null ? src[i].name : "";
+            slots[i] = slot;
+            dst[i] = outfit[OutfitIndex(slot, fallback[Mathf.Min(i, fallback.Length - 1)])];
+        }
+        r.sharedMaterials = dst;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        r.receiveShadows = true;
+        return slots;
+    }
+
     public static PedVisual Build(Transform parent, Material[] outfit)
     {
         var v = new PedVisual();
@@ -157,6 +293,53 @@ public struct PedVisual
         v.root = rootGo.transform;
         v.root.SetParent(parent, false);
 
+        if (pedTemplate == null) pedTemplate = Resources.Load<GameObject>("Characters/V041_Ped");
+        if (pedTemplate != null)
+        {
+            GameObject inst = Object.Instantiate(pedTemplate, v.root, false);
+            inst.name = "Human";
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+            foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
+            Transform torso = FindPart(inst.transform, "Torso"), head = FindPart(inst.transform, "Head");
+            Transform armL = FindPart(inst.transform, "ArmL"), armR = FindPart(inst.transform, "ArmR");
+            Transform legL = FindPart(inst.transform, "LegL"), legR = FindPart(inst.transform, "LegR");
+            if (torso != null && head != null && armL != null && armR != null && legL != null && legR != null)
+            {
+                SetLayerDeep(inst.transform, 2);
+                v.human = true;
+                v.torso = torso; v.head = head; v.armL = armL; v.armR = armR; v.legL = legL; v.legR = legR;
+                v.torsoBase = torso.localPosition;
+                v.torsoHeight = torso.localPosition.y;
+                v.headBaseY = head.localPosition.y;
+                v.torsoRot = torso.localRotation;
+                v.armLRot = armL.localRotation; v.armRRot = armR.localRotation;
+                v.legLRot = legL.localRotation; v.legRRot = legR.localRotation;
+                Transform[] all = { torso, head, armL, armR, legL, legR };
+                int[][] falls = { TorsoSlots, HeadSlots, ArmSlots, ArmSlots, LegSlots, LegSlots };
+                var list = new List<Renderer>();
+                var slList = new List<string[]>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i].GetComponent<Renderer>() == null) continue;
+                    slList.Add(AssignPart(all[i], outfit, falls[i]));
+                    list.Add(all[i].GetComponent<Renderer>());
+                }
+                v.parts = list.ToArray();
+                v.partSlots = slList.ToArray();
+                v.torsoR = torso.GetComponent<Renderer>();
+                v.headR = head.GetComponent<Renderer>();
+                v.hairR = head.GetComponent<Renderer>();
+                v.armLR = armL.GetComponent<Renderer>(); v.armRR = armR.GetComponent<Renderer>();
+                v.legLR = legL.GetComponent<Renderer>(); v.legRR = legR.GetComponent<Renderer>();
+                return v;
+            }
+            Object.Destroy(inst);
+        }
+
+        // fallback: old box figure (outfit layout: 0 shirt, 1 pants, 2 skin, 3 hair)
+        v.root = rootGo.transform;
         v.torso = AddPivot(v.root, "TorsoPivot", new Vector3(0f, 1.22f, 0f));
         v.torsoBase = v.torso.localPosition;
         AddBox(v.torso, "Torso", outfit[0], Vector3.zero, new Vector3(0.44f, 0.60f, 0.26f), out v.torsoR, true);
@@ -177,12 +360,28 @@ public struct PedVisual
         AddBox(v.legR, "LegR", outfit[1], new Vector3(0f, -0.42f, 0f), new Vector3(0.16f, 0.84f, 0.19f), out v.legRR, false);
 
         v.torsoHeight = 1.22f;
+        v.headBaseY = 1.63f;
+        v.torsoRot = v.armLRot = v.armRRot = v.legLRot = v.legRRot = Quaternion.identity;
         return v;
     }
 
     /// <summary>Switches the outfit materials on an already-built visual (pool reuse, no new objects).</summary>
     public void ApplyOutfit(Material[] outfit)
     {
+        if (human && parts != null)
+        {
+            for (int r = 0; r < parts.Length; r++)
+            {
+                if (parts[r] == null) continue;
+                string[] sl = partSlots[r];
+                var dst = new Material[sl.Length];
+                string name = parts[r].name;
+                int[] fb = name == "Torso" ? TorsoSlots : (name == "Head" ? HeadSlots : (name.StartsWith("Arm") ? ArmSlots : LegSlots));
+                for (int i = 0; i < sl.Length; i++) dst[i] = outfit[OutfitIndex(sl[i], fb[Mathf.Min(i, fb.Length - 1)])];
+                parts[r].sharedMaterials = dst;
+            }
+            return;
+        }
         if (torsoR != null) torsoR.sharedMaterial = outfit[0];
         if (armLR != null) armLR.sharedMaterial = outfit[0];
         if (armRR != null) armRR.sharedMaterial = outfit[0];
@@ -961,18 +1160,18 @@ public class Pedestrian : MonoBehaviour
             armSwing = 0f;
         }
 
-        if (visual.legL != null) visual.legL.localRotation = Quaternion.Euler(legSwing, 0f, 0f);
-        if (visual.legR != null) visual.legR.localRotation = Quaternion.Euler(-legSwing, 0f, 0f);
-        if (visual.armL != null) visual.armL.localRotation = Quaternion.Euler(armSwing + armRaise, 0f, armOut);
-        if (visual.armR != null) visual.armR.localRotation = Quaternion.Euler(-armSwing + armRaise, 0f, -armOut);
+        if (visual.legL != null) visual.legL.localRotation = Quaternion.Euler(legSwing, 0f, 0f) * visual.legLRot;
+        if (visual.legR != null) visual.legR.localRotation = Quaternion.Euler(-legSwing, 0f, 0f) * visual.legRRot;
+        if (visual.armL != null) visual.armL.localRotation = Quaternion.Euler(armSwing + armRaise, 0f, armOut) * visual.armLRot;
+        if (visual.armR != null) visual.armR.localRotation = Quaternion.Euler(-armSwing + armRaise, 0f, -armOut) * visual.armRRot;
         if (visual.torso != null)
         {
             float bob = Mathf.Abs(Mathf.Sin(animPhase)) * 0.035f * moveBlend;
             visual.torso.localPosition = visual.torsoBase + new Vector3(0f, bob - torsoDrop, 0f);
-            visual.torso.localRotation = Quaternion.Euler(torsoLean, 0f, 0f);
+            visual.torso.localRotation = Quaternion.Euler(torsoLean, 0f, 0f) * visual.torsoRot;
         }
         if (visual.head != null)
-            visual.head.localPosition = new Vector3(0f, 1.63f - torsoDrop, 0f);
+            visual.head.localPosition = new Vector3(0f, visual.headBaseY - torsoDrop, 0f);
 
         if (visual.root != null)
         {

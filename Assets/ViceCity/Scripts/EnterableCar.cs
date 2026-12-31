@@ -75,12 +75,13 @@ public class FleeingDriver : MonoBehaviour
     public float runSpeed = 5.4f;
     public float lifetime = 6f;
 
-    private const float LegLength = 0.94f;
+    private const float LegLength = 0.86f;
     private const float SwingDeg = 38f;
     private static readonly float StridePerCycle = 4f * LegLength * Mathf.Sin(SwingDeg * Mathf.Deg2Rad);
 
     private Transform torso, armL, armR, legL, legR;
     private Vector3 baseTorsoPos;
+    private Quaternion baseArmLRot = Quaternion.identity, baseArmRRot = Quaternion.identity, baseLegLRot = Quaternion.identity, baseLegRRot = Quaternion.identity;
     private Vector3 dir;
     private float timer;
     private float phase;
@@ -95,6 +96,12 @@ public class FleeingDriver : MonoBehaviour
         legL = FindChild(root, "LegL");
         legR = FindChild(root, "LegR");
         if (torso != null) baseTorsoPos = torso.localPosition;
+        // v0.4.1: keep the imported -90 deg X stand-up rotation of the FBX parts.
+        if (armL != null) baseArmLRot = armL.localRotation;
+        if (armR != null) baseArmRRot = armR.localRotation;
+        if (legL != null) baseLegLRot = legL.localRotation;
+        if (legR != null) baseLegRRot = legR.localRotation;
+        PedPalette.EnableAssetFill(root.gameObject);   // v0.4.1: turn the self-fill emission back on after the asset reload
     }
 
     private static Transform FindChild(Transform root, string childName)
@@ -147,10 +154,10 @@ public class FleeingDriver : MonoBehaviour
         // the leg stride so the feet do not slide.
         phase += dt * (Mathf.PI * 2f * runSpeed) / StridePerCycle;
         float swing = Mathf.Sin(phase) * SwingDeg;
-        if (legL != null) legL.localRotation = Quaternion.Euler(swing, 0f, 0f);
-        if (legR != null) legR.localRotation = Quaternion.Euler(-swing, 0f, 0f);
-        if (armL != null) armL.localRotation = Quaternion.Euler(-swing * 0.85f, 0f, 0f);
-        if (armR != null) armR.localRotation = Quaternion.Euler(swing * 0.85f, 0f, 0f);
+        if (legL != null) legL.localRotation = Quaternion.Euler(swing, 0f, 0f) * baseLegLRot;
+        if (legR != null) legR.localRotation = Quaternion.Euler(-swing, 0f, 0f) * baseLegRRot;
+        if (armL != null) armL.localRotation = Quaternion.Euler(-swing * 0.85f, 0f, 0f) * baseArmLRot;
+        if (armR != null) armR.localRotation = Quaternion.Euler(swing * 0.85f, 0f, 0f) * baseArmRRot;
         if (torso != null) torso.localPosition = baseTorsoPos + Vector3.up * (Mathf.Abs(Mathf.Sin(phase)) * 0.04f);
     }
 
